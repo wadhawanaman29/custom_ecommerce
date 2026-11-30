@@ -172,9 +172,13 @@ function acfValues(meta, fields) {
     const v = readField(meta, '', f);
     if (v !== undefined) values[f.name] = v;
   }
+  // Only keys that belong to a field we actually read are "managed". Values whose field was deleted
+  // or renamed in ACF (e.g. "redirect_enable", "Brand") stay as raw meta — get_field() still returns them.
+  const names = Object.keys(values);
+  const owned = (k) => names.some((n) => k === n || k.startsWith(`${n}_`));
   const managedKeys = new Set();
   for (const [k, v] of meta) {
-    if (k.startsWith('_') && String(v).startsWith('field_')) { managedKeys.add(k); managedKeys.add(k.slice(1)); }
+    if (k.startsWith('_') && String(v).startsWith('field_') && owned(k.slice(1))) { managedKeys.add(k); managedKeys.add(k.slice(1)); }
   }
   return { values, managedKeys };
 }

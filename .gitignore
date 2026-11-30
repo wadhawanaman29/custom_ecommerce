@@ -23,3 +23,6 @@ Thumbs.db
 # Screenshots / reference images (may contain client data)
 /*.png
 /*.jpg
+
+# Production DB dumps (customer data, large)
+/s3-backups/

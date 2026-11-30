@@ -134,7 +134,7 @@ function acfMerge(meta, acf) {
 }
 
 // Underscore meta from WordPress that must survive import (plugin data with no own column)
-const KEEP_PREFIXES = ['_yoast_wpseo_', '_wc_facebook_', '_product_addons', '_old_price', '_old_sale_price'];
+const KEEP_PREFIXES = ['_yoast_wpseo_', '_wc_facebook_', '_product_addons', '_old_price', '_old_sale_price', '_wp_old_slug'];
 const keepOnImport = (key) => KEEP_PREFIXES.some((p) => key.startsWith(p)) || key.startsWith('fb_');
 
 module.exports = {

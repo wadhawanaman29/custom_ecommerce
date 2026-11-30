@@ -14,6 +14,7 @@ const T = (name) => `\`${P}${name}\``;
 let ONLY = null;
 const should = (phase) => !ONLY || ONLY.includes(phase);
 let REMOTE_MEDIA = false;
+let UPDATE = false; // also refresh rows that already exist (products)
 let UPLOADS_URL = '';
 const CHUNK = 500;
 
@@ -232,6 +233,14 @@ async function migrateUsers() {
       if ((taken.has(r.email) && taken.get(r.email) !== r.id) || seen.has(r.email)) r.email = r.email.replace('@', `+dup${r.id}@`);
       seen.add(r.email);
     }
+    // Same for logins: WordPress has a few double-submitted registrations (same login, consecutive IDs)
+    const takenLogin = new Map((await prisma.user.findMany({ where: { login: { in: rows.map((r) => r.login) } }, select: { id: true, login: true } })).map((e) => [e.login.toLowerCase(), e.id]));
+    const seenLogin = new Set();
+    for (const r of rows) {
+      const k = r.login.toLowerCase();
+      if ((takenLogin.has(k) && takenLogin.get(k) !== r.id) || seenLogin.has(k)) r.login = `${r.login.slice(0, 50)}-dup${r.id}`;
+      seenLogin.add(r.login.toLowerCase());
+    }
     inserted += await insertMany('user', rows);
     total += rows.length;
     progress('users', total);
@@ -295,6 +304,14 @@ async function loadAcfDefinitions() {
   const acf = require('./acf');
   const ct = require('../../lib/content-types');
   const [defs, groups] = await Promise.all([acf.postTypesFromDb(q, T), acf.fieldGroupsFromDb(q, T)]);
+  // Types/fields the WordPress site registers in PHP code (not in its DB) — only when that post type has data
+  const codeTypes = [];
+  for (const t of ct.CODE_REGISTERED.types) if ((await q(`SELECT 1 FROM ${T('posts')} WHERE post_type = ? LIMIT 1`, [t.name])).length) codeTypes.push(t);
+  defs.types.push(...codeTypes.filter((t) => !defs.types.some((d) => d.name === t.name)));
+  if (groups.length) {
+    const codeGroups = ct.CODE_REGISTERED.field_groups.filter((g) => g.location.flat().every((l) => l.value === 'product' || codeTypes.some((t) => t.name === l.value)));
+    groups.push(...codeGroups.filter((g) => !groups.some((x) => x.key === g.key)));
+  }
   const reg = await ct.getRegistry();
   if (defs.types.length || defs.taxonomies.length || groups.length) {
     const defaultKeys = new Set(ct.DEFAULTS.field_groups.map((g) => g.key));
@@ -332,7 +349,9 @@ async function contentMeta(m) {
     acfRows = Object.entries(values).map(([key, value]) => ({ key: `acf:${key}`, value }));
   }
   let id = base.reduce((n, x) => Math.max(n, x.id || 0), 0);
-  return [...base, ...acfRows.map((x) => ({ id: ++id, ...x })), ...kept.map((x) => ({ id: ++id, ...x }))];
+  // fb_* keys are already public (in base) — don't add them twice
+  const have = new Set(base.map((x) => x.key));
+  return [...base, ...acfRows.map((x) => ({ id: ++id, ...x })), ...kept.filter((x) => !have.has(x.key)).map((x) => ({ id: ++id, ...x }))];
 }
 
 async function migrateCatalogTerms() {
@@ -422,7 +441,7 @@ async function migrateProducts() {
   const attrTtids = new Map([...attrTerms].map(([tax, list]) => [tax, new Set(list.map((t) => t.ttid))]));
   const KNOWN = ['total_sales'];
   const { syncVariableParent } = require('../product');
-  const counts = { products: 0, variations: 0, images: 0, attributes: 0, catLinks: 0, tagLinks: 0, brandLinks: 0, seen: 0 };
+  const counts = { products: 0, variations: 0, images: 0, attributes: 0, catLinks: 0, tagLinks: 0, brandLinks: 0, seen: 0, updated: 0 };
   progressAt = 0;
 
   for (const postType of ['product', 'product_variation']) {
@@ -542,8 +561,15 @@ async function migrateProducts() {
         if (!y.sku) continue;
         if (skuOwner.has(y.sku) && skuOwner.get(y.sku) !== y.id) { log(`  ! duplicate SKU "${y.sku}" on #${y.id} — cleared`); y.sku = null; } else skuOwner.set(y.sku, y.id);
       }
+      const already = UPDATE ? await existingIds('product', products.map((y) => y.id)) : new Set();
       const n = await insertMany('product', products);
       if (isVar) counts.variations += n; else counts.products += n;
+      // --update: refresh fields + meta of products that were imported before (re-sync / cutover)
+      for (const y of products.filter((p) => already.has(p.id))) {
+        const { id, createdAt, ...data } = y;
+        await prisma.product.update({ where: { id }, data });
+        counts.updated++;
+      }
       counts.images += await insertMany('productImage', images);
       // Attributes have no natural key: only add them for products that have none yet (re-runs stay clean)
       const withAttrs = new Set((await prisma.productAttribute.findMany({ where: { productId: { in: ids } }, select: { productId: true }, distinct: ['productId'] })).map((r) => r.productId));
@@ -557,13 +583,13 @@ async function migrateProducts() {
       progress('products & variations', counts.seen);
     }
   }
-  log(`  ${counts.products} products, ${counts.variations} variations, ${counts.images} images, ${counts.attributes} attributes`);
+  log(`  ${counts.products} products, ${counts.variations} variations, ${counts.images} images, ${counts.attributes} attributes${UPDATE ? `, ${counts.updated} existing updated` : ''}`);
   log(`  ${counts.catLinks} category links, ${counts.tagLinks} tag links, ${counts.brandLinks} brand links`);
 
   // Reviews (comments on products), batched
   const statusOf = (a) => ({ 1: 'approved', 0: 'hold', spam: 'spam', trash: 'trash' }[a] || 'hold');
   let nReviews = 0;
-  for await (const reviews of batchesOf(`SELECT c.comment_ID, c.comment_post_ID, c.comment_author, c.comment_author_email, c.comment_content, c.comment_approved, c.comment_date_gmt FROM ${T('comments')} c JOIN ${T('posts')} p ON p.ID = c.comment_post_ID AND p.post_type = 'product' WHERE c.comment_type IN ('review','')`, [], 'c.comment_ID')) {
+  for await (const reviews of batchesOf(`SELECT c.comment_ID, c.comment_post_ID, c.comment_author, c.comment_author_email, c.comment_content, c.comment_approved, c.comment_date_gmt FROM ${T('comments')} c JOIN ${T('posts')} p ON p.ID = c.comment_post_ID AND p.post_type = 'product' WHERE c.comment_type IN ('review','','comment')`, [], 'c.comment_ID')) {
     const cm = await metaFor('commentmeta', 'comment_id', reviews.map((r) => r.comment_ID));
     const productsOk = await existingIds('product', reviews.map((r) => r.comment_post_ID));
     nReviews += await insertMany('productReview', reviews.filter((r) => productsOk.has(r.comment_post_ID)).map((r) => {
@@ -583,16 +609,29 @@ async function migrateCoupons() {
   const one = (m, k) => (m.get(k) || [])[0];
   let inserted = 0;
   let usages = 0;
+  // Duplicate codes: keep the one WooCommerce applies — published first, then the newest
+  const winner = new Map();
+  for (const c of await q(`SELECT ID, LOWER(TRIM(post_title)) AS code FROM ${T('posts')} WHERE post_type = 'shop_coupon' AND post_status NOT IN ('auto-draft','trash') ORDER BY (post_status = 'publish') DESC, post_date DESC, ID DESC`)) {
+    if (c.code && !winner.has(c.code)) winner.set(c.code, c.ID);
+  }
   for await (const posts of batchesOf(`SELECT ID, post_title, post_excerpt, post_status, post_date_gmt, post_modified_gmt FROM ${T('posts')} WHERE post_type = 'shop_coupon' AND post_status NOT IN ('auto-draft')`, [], 'ID')) {
     const meta = await metaFor('postmeta', 'post_id', posts.map((x) => x.ID), { all: true });
     const codes = posts.map((x) => String(x.post_title || '').trim().toLowerCase()).filter(Boolean);
-    const taken = new Set((await prisma.coupon.findMany({ where: { code: { in: codes } }, select: { code: true } })).map((c) => c.code));
+    const existing = await prisma.coupon.findMany({ where: { code: { in: codes } }, select: { id: true, code: true } });
+    // An earlier import may have taken the wrong duplicate — replace it with the winner
+    const wrong = existing.filter((c) => winner.has(c.code) && winner.get(c.code) !== c.id && posts.some((x) => x.ID === winner.get(c.code)));
+    if (wrong.length) {
+      await prisma.couponUsage.deleteMany({ where: { couponId: { in: wrong.map((c) => c.id) } } });
+      await prisma.coupon.deleteMany({ where: { id: { in: wrong.map((c) => c.id) } } });
+      log(`  replaced ${wrong.length} duplicate-code coupons with the published/newest one (${wrong.map((c) => c.code).join(', ')})`);
+    }
+    const taken = new Set(existing.filter((c) => !wrong.includes(c)).map((c) => c.code));
     const rows = [];
     const usageRows = [];
     for (const x of posts) {
       const m = meta.get(x.ID) || new Map();
       const code = String(x.post_title || '').trim().toLowerCase();
-      if (!code || taken.has(code)) continue;
+      if (!code || taken.has(code) || (winner.has(code) && winner.get(code) !== x.ID)) continue;
       taken.add(code);
       const int = (k) => { const v = parseInt(one(m, k), 10); return v > 0 ? v : null; };
       rows.push({
@@ -938,6 +977,7 @@ async function run(opts = {}, logFn = console.log) {
   P = opts.prefix || 'wp_';
   ONLY = opts.only && opts.only.length ? opts.only : null;
   REMOTE_MEDIA = !!opts.remoteMedia;
+  UPDATE = !!opts.update;
   UPLOADS_URL = String(opts.uploadsUrl || '').replace(/\/$/, '');
   db = await mysql.createConnection({
     host: opts.host || 'localhost', port: parseInt(opts.port || '3306', 10),

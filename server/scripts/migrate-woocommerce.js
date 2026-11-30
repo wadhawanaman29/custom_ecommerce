@@ -1,6 +1,7 @@
 // CLI: import a WordPress + WooCommerce database (connection from WP_DB_* in .env).
 //   npm run migrate:wp
 //   npm run migrate:wp -- --only=products,orders --remote-media --reset
+//   npm run migrate:wp -- --only=products --update   (refresh already-imported products)
 // The same importer is available in the dashboard under Tools → Import.
 require('dotenv').config();
 const prisma = require('../src/db');
@@ -21,6 +22,7 @@ run({
   remoteMedia: flag('remote-media'),
   uploadsUrl: process.env.WP_UPLOADS_URL,
   reset: flag('reset'),
+  update: flag('update'),
 }, (line) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}`))
   .then(() => prisma.$disconnect())
   .catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });

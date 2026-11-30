@@ -133,6 +133,36 @@ const DEFAULTS = {
   ],
 };
 
+// Registered in PHP on the WordPress site (register_post_type / acf_add_local_field_group), so they are
+// NOT in the WordPress database. The importer always merges these in. The storefront API reads all of them.
+const CODE_REGISTERED = {
+  types: [
+    {
+      name: 'gh_reward', label: 'Spend Rewards', singular_label: 'Spend Reward', description: 'Free-gift tiers: spend a threshold amount at checkout to unlock a gift product.',
+      hierarchical: false, supports: ['title'], taxonomies: [], rest_base: 'gh_reward', menu_icon: '🎁', menu_position: 26,
+    },
+  ],
+  field_groups: [
+    {
+      key: 'group_gh_reward', title: 'Reward Tier', menu_order: 0, position: 'normal', active: true,
+      location: [[{ param: 'post_type', operator: '==', value: 'gh_reward' }]],
+      fields: [
+        { key: 'field_ghr_threshold_amount', name: 'threshold_amount', label: 'Spend threshold ($)', type: 'number', required: 1 },
+        { key: 'field_ghr_free_gift', name: 'free_gift', label: 'Free gift product', type: 'post_object', post_type: ['product'], return_format: 'id', required: 1 },
+        { key: 'field_ghr_message_before_goal', name: 'message_before_goal', label: 'Message before goal', type: 'text', instructions: 'Placeholders: {amount_left}, {gift_name}' },
+        { key: 'field_ghr_message_goal_reached', name: 'message_goal_reached', label: 'Message when unlocked', type: 'text', instructions: 'Placeholder: {gift_name}' },
+      ],
+    },
+    {
+      // The field was deleted from the ACF group on WordPress, but 313 products still have the value and
+      // the product-exist API reads it (works together with "Redirect to Url").
+      key: 'group_product_redirect', title: 'Product Redirect', menu_order: 5, position: 'side', active: true,
+      location: [[{ param: 'post_type', operator: '==', value: 'product' }]],
+      fields: [{ key: 'field_667d616a3aea7', name: 'redirect_enable', label: 'Redirect enabled', type: 'true_false', ui: 1, instructions: 'Send visitors to "Redirect to Url" instead of the product page.' }],
+    },
+  ],
+};
+
 async function getRegistry() {
   const [types, taxonomies, groups] = await Promise.all([
     options.getOption('content_types', null), options.getOption('content_taxonomies', null), options.getOption('field_groups', null),
@@ -228,4 +258,4 @@ async function groupsFor(ctx) {
     .sort((a, b) => (a.menu_order || 0) - (b.menu_order || 0));
 }
 
-module.exports = { getRegistry, saveRegistry, groupsFor, locationMatches, getVersion, BUILTIN_TYPES, DEFAULTS };
+module.exports = { getRegistry, saveRegistry, groupsFor, locationMatches, getVersion, BUILTIN_TYPES, DEFAULTS, CODE_REGISTERED };
