@@ -171,6 +171,9 @@ model Product {
   brands            ProductBrand[]    @relation("ProductToBrand")
   images            ProductImage[]
   attributes        ProductAttribute[]
+  // wp_term_relationships to pa_* attribute terms (tax_query / get_the_terms). Brands (pa_manufacturer) are
+  // linked only here: gr8health products do not list pa_manufacturer in _product_attributes.
+  attributeTerms    AttributeTerm[]   @relation("ProductToAttributeTerm")
   reviews           ProductReview[]
 
   @@unique([sku])
@@ -259,6 +262,8 @@ model AttributeTerm {
   slug        String    @db.VarChar(200)
   description String    @default("") @db.Text
   menuOrder   Int       @default(0)
+  meta        Json?     // term meta / ACF fields ("acf:<name>"), e.g. pa_manufacturer brand_image
+  products    Product[] @relation("ProductToAttributeTerm")
 
   @@unique([attributeId, slug])
 }
@@ -717,4 +722,83 @@ model EmailLog {
   @@index([status, createdAt])
   @@index([orderId])
   @@index([createdAt])
+}
+
+// ── Storefront (frontend-api/v1) data, from the gr8health WordPress plugins ──
+
+// TI WooCommerce Wishlist (wp_tinvwl_lists / wp_tinvwl_items)
+model Wishlist {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String   @default("") @db.Text
+  status    String   @default("share") @db.VarChar(20)
+  type      String   @default("default") @db.VarChar(20)
+  shareKey  String   @db.VarChar(45)
+  createdAt DateTime @default(now())
+  items     WishlistItem[]
+
+  @@index([userId])
+  @@index([shareKey])
+}
+
+model WishlistItem {
+  id          Int      @id @default(autoincrement())
+  wishlistId  Int
+  wishlist    Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  productId   Int
+  variationId Int      @default(0)
+  userId      Int
+  quantity    Int      @default(1)
+  price       String   @default("0") @db.VarChar(255)
+  inStock     Boolean  @default(true)
+  formData    String   @default("") @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([userId, productId])
+  @@index([wishlistId])
+}
+
+// stock-notifyme plugin (wp_stock_notifyme)
+model StockNotify {
+  id                Int       @id @default(autoincrement())
+  email             String    @db.VarChar(191)
+  productId         Int
+  notifiedFirstTime Boolean   @default(false)
+  notifyForever     Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime? 
+
+  @@index([productId])
+  @@index([email, productId])
+}
+
+// Gravity Forms submissions (1 Contact, 2 Subscribe, 4 Book Download, 5 Practitioner)
+model FormEntry {
+  id        Int      @id @default(autoincrement())
+  formId    Int
+  email     String   @default("") @db.VarChar(191)
+  fields    Json     // { "<input id>": value }
+  sourceUrl String   @default("") @db.VarChar(500)
+  ip        String   @default("") @db.VarChar(100)
+  status    String   @default("active") @db.VarChar(20)
+  createdAt DateTime @default(now())
+
+  @@index([formId, createdAt])
+  @@index([formId, email])
+}
+
+// practitioner-ack-log plugin (wp_practitioner_checkbox_logs)
+model PractitionerLog {
+  id                        Int      @id @default(autoincrement())
+  email                     String   @db.VarChar(255)
+  productId                 Int
+  recommendedByPractitioner Boolean  @default(false)
+  usedUnderGuidance         Boolean  @default(false)
+  useResponsibly            Boolean  @default(false)
+  acknowledgePolicy         Boolean  @default(false)
+  ipAddress                 String   @default("") @db.VarChar(100)
+  createdAt                 DateTime @default(now())
+
+  @@index([email])
+  @@index([productId])
 }

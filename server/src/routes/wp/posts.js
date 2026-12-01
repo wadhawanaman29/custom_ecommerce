@@ -366,9 +366,17 @@ function postRouter(type, cfg = null) {
       }
       if (touched) d.terms = { set: [...new Set(terms)].map((id) => ({ id })) };
     }
-    if (existing) return prisma.post.update({ where: { id: existing.id }, data: d, include });
-    if (d.terms) d.terms = { connect: d.terms.set };
-    return prisma.post.create({ data: { ...d, type, status: d.status || 'draft', authorId: d.authorId || req.user.id }, include });
+    let saved;
+    if (existing) saved = await prisma.post.update({ where: { id: existing.id }, data: d, include });
+    else {
+      if (d.terms) d.terms = { connect: d.terms.set };
+      saved = await prisma.post.create({ data: { ...d, type, status: d.status || 'draft', authorId: d.authorId || req.user.id }, include });
+    }
+    // transition_post_status → GR8 rewards: points when a product_review gets published (never fails the save)
+    if (saved.type === 'product_review') {
+      try { await require('../frontend/lib/rewards').awardPointsOnReviewPublish(saved, existing ? existing.status : 'new', saved.status); } catch (e) { console.error('[rewards] review points failed:', e.message); }
+    }
+    return saved;
   }
 
   router.post('/', can(editCap), ah(async (req, res) => {

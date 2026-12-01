@@ -61,7 +61,7 @@ let processing = false;
 let again = false;
 
 async function queue(template, { to = '', orderId = null, userId = null, data = null } = {}) {
-  if (template !== 'test') {
+  if (template !== 'test' && template !== 'raw') {
     const cfg = await templates.emailSettings(template);
     if (!cfg.enabled) return null;
     if (!cfg.is_customer_email && !to) to = cfg.recipient;
@@ -128,4 +128,7 @@ async function sendTest(to) {
   }
 }
 
-module.exports = { queue, processQueue, sendTest, smtpSettings };
+// wp_mail($to, $subject, $html) equivalent: queued like every other e-mail
+const sendRaw = (to, subject, html, { userId = null, orderId = null, attachments = null } = {}) => queue('raw', { to, userId, orderId, data: { subject, html, ...(attachments ? { attachments } : {}) } });
+
+module.exports = { queue, processQueue, sendTest, smtpSettings, sendRaw };

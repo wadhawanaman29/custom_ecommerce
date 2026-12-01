@@ -1,0 +1,368 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html>
+  <head>
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <meta charset="utf-8">
+    <!-- utf-8 works for most cases -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="x-ua-compatible" content="IE=edge">
+    <!-- Use the latest (edge) version of IE rendering engine -->
+    <meta name="x-apple-disable-message-reformatting">
+    <!-- Disable auto-scale in iOS 10 Mail entirely -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/css">
+		h1,h2,h3,h4,h5,h6{
+			font-family: 'Montserrat', sans-serif;
+			font-weight:normal;
+			padding:0;
+			margin:15px 0;
+			width:100%;
+		}
+		.coupon-content{
+			color:#f2ed6c !important;
+			font-weight:bold;
+		}
+		.boldcoupon{
+			font-size:55px;
+			color:#FFF;
+			line-height:100%;
+			font-weight:bold;
+		}
+		h1{
+			font-size:50px;
+			color:#000;
+			line-height:110%;
+		}
+		h2{
+			font-size:25px;
+			color:#000;
+			margin:0;
+			padding:0 0 20px;
+		}
+		h3{
+			font-size:18pt;
+			color:#252160;
+/*			letter-spacing:2px;*/
+/*			text-transform:uppercase;*/
+/*			border-top:#000 2px solid;*/
+			padding:15px 0;
+			font-weight:600;
+		}
+		h4{
+			border-top:#000 2px solid;
+			font-size:18px;
+			color:#FF6;
+			letter-spacing:4px;
+			text-transform:uppercase;
+			margin:0;
+			padding:15px 0;
+		}
+		h5{
+			font-size:18px;
+			color:#FF6;
+			letter-spacing:4px;
+			text-transform:uppercase;
+			margin:0;
+			padding:0 0 15px;
+		}
+		p{
+			font-family:Arial,Helvetica,sans-serif;
+			color:#4d4d4d;
+			font-size:16px;
+			margin:0;
+			line-height:22px;
+		}
+		a:link,a:visited,a:hover,a:active{
+			font-family:Arial,Helvetica,sans-serif;
+			font-size:16px;
+			color:#0777b5;
+			text-decoration:none !important;
+		}
+		a.vd:link,a.vd:visited,a.vd:hover,a.vd:active{
+			color:#FF6;
+			font-size:20px;
+		}
+		a.vdhd:link,a.vdhd:visited,a.vdhd:hover,a.vdhd:active{
+			color:#fff;
+		}
+		.bdrt-top{
+			border-top:#28b3e8 solid 2px;
+		}
+		.hrbdr{
+			border:none;
+			margin:0;
+			border-top:#808080 solid 1px;
+		}
+		.userfirst{
+			font-family:Arial,Helvetica,sans-serif;
+			color:#28b3e8;
+			line-height:normal;
+			margin-top:10px;
+			font-size:12px;
+		}
+	  .userfirst a {
+		  font-family:Arial,Helvetica,sans-serif;
+			color:#28b3e8;
+			line-height:normal;
+			margin-top:10px;
+			font-size:12px;
+	  }
+		.boldhd{
+			font-family:Arial,Helvetica,sans-serif;
+			color:#0777b5;
+			font-size:16px;
+			margin:0;
+			padding:0 0 5px;
+		}
+		.boldhdp{
+			font-family:Arial,Helvetica,sans-serif;
+			color:#4d4d4d;
+			font-size:14px;
+			margin:0;
+			padding-bottom:20px;
+			line-height:20px;
+		}
+		.rs1{
+			font-family:Arial,Helvetica,sans-serif;
+			font-size:13px;
+			color:#000;
+			text-decoration:line-through;
+			margin:0;
+			padding:0;
+		}
+		.rs2{
+			font-family:Arial,Helvetica,sans-serif;
+			font-size:13px;
+			color:#900;
+			margin:0;
+			padding:0;
+		}
+		.rsp{
+			padding-right:10px;
+		}
+		.boldhd2{
+			font-family:Arial,Helvetica,sans-serif;
+			color:#fff;
+			font-size:16px;
+			margin:0;
+			padding:0 0 5px;
+		}
+		.wt{
+			color:#fff;
+		}
+		.fblue{
+			font-size:12px;
+			color:#0777b5;
+			margin:0;
+			padding-bottom:4px;
+		}
+	  .footer-content{
+		  text-align: center;
+		  color: #252160;
+		  font-size: 12px;
+		  font-weight: bold;
+		  font-family: 'Montserrat', sans-serif;
+		      line-height: 1.2;
+	  }
+		.fblc{
+			font-size:12px;
+			color:#000;
+			margin:0;
+			padding-bottom:20px;
+		}
+	/*
+	@tab Setup
+	@section Backdrop
+	@style Backdrop
+	*/
+		.backdrop{
+			/*@editable*/
+			/*background-image:url([site_wp_link]/wp-content/uploads/2022/08/9bbd0409-cc33-47aa-ba6c-db479483bb7a.png);*/
+			background-repeat:no-repeat;
+			background-position:center center;
+			background-size:cover;
+		}
+	/*
+	@tab Setup
+	@section Heading 1 Typography
+	@style Heading 1
+	*/
+		H1{
+			/*@editable*/color:#28b3e8;
+			/*@editable*/font-size:40px;
+		}
+	/*
+	@tab Setup
+	@section Heading 2 Typography
+	@style Heading 2
+	*/
+		H2{
+			/*@editable*/color:#000;
+		}
+	/*
+	@tab Setup
+	@section Heading 3 Typography
+	@style Heading 3
+	*/
+		H3{
+			/*@editable*/color:#252160;
+		}
+	/*
+	@tab Setup
+	@section Heading 4 Typography
+	@style Heading 4
+	*/
+		H4{
+			/*@editable*/color:#000;
+		}
+	/*
+	@tab Setup
+	@section Heading 5 Typography
+	@style Heading 5
+	*/
+		H5{
+			/*@editable*/color:#000;
+		}
+	@media (max-width: 575px){
+		.grh_col_1{
+			padding:0;
+		}
+
+}	@media (max-width: 575px){
+		td.p10{
+			padding-left:15px !important;
+			padding-right:15px !important;
+		}
+
+}	@media (max-width: 575px){
+		.email-container{
+			max-width:375px !important;
+		}
+
+}		.grh_col_1{
+			padding:0;
+		}
+		td.p10{
+			padding-left:15px !important;
+			padding-right:15px !important;
+		}
+		td.p101{
+			padding-left:15px !important;
+			padding-right:15px !important;
+		}
+		td.p101{
+			padding-left:15px !important;
+			padding-right:15px !important;
+		}
+</style></head>
+  <body width="100%" style="margin: 0; mso-line-height-rule: exactly;" bgcolor="#ffffff">
+    <div style="max-width:650px;margin:auto;background:#ffffff;" class="email-container">
+      <table role="presentation" style="max-width:650px;" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" height="300">
+        <tbody>
+          <tr>
+            <td  class=" backdrop">
+              <table class="grh_col_1" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" height="300">
+                <tbody>
+                 <tr>
+                  <td height="20"></td>
+                </tr>
+                  <tr>
+                    <td colspan="2" valign="top">
+                      <img src="[site_wp_link]/wp-content/uploads/2022/09/logo.png" alt="banner-img" style="margin: 0px auto;text-align: center;display: block">
+                    </td>
+                  </tr>
+                  <tr>
+                  <td height="20"></td>
+                </tr>
+                  <tr>
+                    <td colspan="2" valign="top">
+                      <img src="[site_wp_link]/wp-content/uploads/2022/09/banner-n.png" alt="" width="100%">
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table role="presentation" style="max-width:650px;" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" mc:repeatable="block" mc:variant="Link Block">
+        <tbody>
+          <tr>
+            <td>
+              <table width="100%" cellspacing="0" cellpadding="0" border="0" mc:repeatable>
+               <tr>
+                  <td height="20"></td>
+                </tr>
+                <tr>
+                  <td class="grh-clicks" align="center" style="padding:0px 40px">
+                   <h3 class="font-family: 'Montserrat', sans-serif; !important"><em>Please reset your password by clicking 
+the link below.</em></h3>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="grh-clicks" align="center" mc:edit="links" height="52">
+                    <a href="[forgotpass_link]" style="font-size: 18px;font-family: 'Montserrat', sans-serif;text-decoration:none!important;display:inline-block;background-color:#262261;padding:15px 25px;font-weight:bold;color:#fff;border-radius: 0.5rem;">Reset Password</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td height="50"></td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td height="10"></td>
+          </tr>
+        </tbody>
+      </table>
+		
+	<table bgcolor="#dcf5ff" role="presentation" style="max-width:650px; border-top: 2px solid #fcc119" width="100%" cellspacing="0" cellpadding="0" border="0" align="center">
+	  <tbody>
+	  <tr>
+                  <td height="25"></td>
+                </tr>
+<tr>
+<td>
+<table width="20%" align="center" border="0" cellspacing="0" cellpadding="0">
+<tr>
+  <td valign="top" align="center" width="20%"><a href="#"><img src="[site_wp_link]/wp-content/uploads/2022/09/fb-ico.png" alt="fb-ico"></a></td>
+  <td valign="top" align="center" width="20%"><a href="#"><img src="[site_wp_link]/wp-content/uploads/2022/09/insta-ico.png" alt="insta-ico"></a></td>
+  <td valign="top" align="center" width="20%"><a href="#"><img src="[site_wp_link]/wp-content/uploads/2022/09/yt-ico.png" alt="yt-ico"></a></td>
+</tr>
+
+</table>
+</td>
+</tr>
+<tr>
+                  <td height="15"></td>
+                </tr>
+<tr>
+<td class="p101">
+<table width="570" cellspacing="0" cellpadding="0" border="0" align="center">
+<tbody>
+  
+  <tr>
+    <td valign="top">
+      <p class="footer-content">Manage Preferences | Unsubscribe.
+    </p>
+    <p class="footer-content">Gr8 Health Unit 10/46 Smith St, Southport, QLD 4215 Australia 
+    </p>
+    <br>
+    <p class="footer-content">Gr8 Health encourages a healthy lifestyle of Exercise, Nutrition, Rest, Water, Design, Moderation, Fresh Air and Sunshine. Science has proven that implementing these 8 lifestyle changes can lead to a healthier life. </p>
+    <br>
+    <p class="footer-content">Download our free ebook on the 8 Rules for Healthy Life.</p><br>
+    <p class="footer-content">© 2021 Gr8 Health </p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" valign="top" height="30"></td>
+  </tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</body>
+</html>

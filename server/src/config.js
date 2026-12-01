@@ -16,6 +16,9 @@ module.exports = {
   publicCatalog: bool(process.env.PUBLIC_CATALOG, true),
   // Allow POST /jwt-auth/v1/register even if the WooCommerce "My account" registration setting is off
   allowRegistration: bool(process.env.ALLOW_REGISTRATION, false),
+  // Public base URL for uploaded files. Defaults to this server (/wp-content/uploads). Point it at the old
+  // WordPress uploads (or a CDN) while the files have not been copied here yet.
+  mediaBaseUrl: (process.env.MEDIA_BASE_URL || '').replace(/\/$/, ''),
   uploadsDir: require('path').resolve(__dirname, '..', 'uploads'),
   maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '20', 10),
 };

@@ -417,6 +417,11 @@ async function onStatusChange(orderId, from, to, { note = '', silent = false } =
   await require('./order-stats').syncOrderSafe(orderId);
   // WooCommerce emails for this transition (queued, sent in the background)
   if (!silent && from !== to) await require('./email/triggers').orderStatusChanged(orderId, from, to);
+  // woocommerce_order_status_completed hooks of the GR8 rewards plugin (finalize redemption,
+  // first-order referral bonus). Failures are logged and never affect the status change.
+  if (to === 'completed' && from !== to) {
+    try { await require('../routes/frontend/lib/rewards').onOrderCompleted(orderId); } catch (e) { console.error('[rewards] order completed hook failed:', e.message); }
+  }
 }
 
 // Coupon usage is one CouponUsage row per use (indexed), plus an atomic counter on the coupon

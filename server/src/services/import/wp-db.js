@@ -399,6 +399,11 @@ async function migrateCatalogTerms() {
   await insertMany('shippingClass', classes.map((t) => ({ id: t.id, name: t.name, slug: t.slug, description: t.description || '' })));
   log(`  ${classes.length} shipping classes`);
 
+  await migrateAttributeTerms();
+}
+
+// Global attributes + their terms (with term meta / ACF, e.g. pa_manufacturer brand_image)
+async function migrateAttributeTerms() {
   const attrs = await q(`SELECT * FROM ${T('woocommerce_attribute_taxonomies')}`);
   await insertMany('attribute', attrs.map((a) => ({
     id: a.attribute_id, name: a.attribute_label || a.attribute_name, slug: a.attribute_name, type: a.attribute_type || 'select',
@@ -407,10 +412,20 @@ async function migrateCatalogTerms() {
   for (const a of attrs) {
     const terms = await termsOf(`pa_${a.attribute_name}`);
     const tm = await metaFor('termmeta', 'term_id', terms.map((t) => t.id));
-    await insertMany('attributeTerm', terms.map((t) => ({
-      id: t.id, attributeId: a.attribute_id, name: t.name, slug: t.slug, description: t.description || '',
-      menuOrder: parseInt((tm.get(t.id) || new Map()).get('order') ?? (tm.get(t.id) || new Map()).get(`order_pa_${a.attribute_name}`), 10) || 0,
-    })));
+    const termRows = [];
+    for (const t of terms) {
+      const m = tm.get(t.id) || new Map();
+      const orderKeys = ['order', `order_pa_${a.attribute_name}`];
+      termRows.push({
+        id: t.id, attributeId: a.attribute_id, name: t.name, slug: t.slug, description: t.description || '',
+        menuOrder: parseInt(m.get('order') ?? m.get(`order_pa_${a.attribute_name}`), 10) || 0,
+        meta: await contentMeta(new Map([...m].filter(([k]) => !orderKeys.includes(k)))),
+      });
+    }
+    await insertMany('attributeTerm', termRows);
+    if (UPDATE || ONLY) {
+      for (const r of termRows) if (r.meta.length) await prisma.attributeTerm.updateMany({ where: { id: r.id }, data: { meta: r.meta } });
+    }
   }
   log(`  ${attrs.length} global attributes`);
 }
@@ -936,11 +951,151 @@ async function migrateContent() {
 
 // Wipes store/content data. Administrators (and their API keys) are kept, so whoever runs
 // the import from the dashboard isn't logged out.
+// ───────── storefront (frontend-api/v1) data ─────────
+// Plugin data the Next.js storefront reads through /wp-json/frontend-api/v1 that the core phases skip:
+// gr8 rewards settings, wishlists, stock notify-me, Gravity Forms entries, practitioner logs,
+// Google rating, persistent carts and the order meta written by the rewards checkout.
+const FRONTEND_OPTIONS = ['special_product_to_promote', 'min_amount', 'woocommerce_free_shipping_settings', 'wpseo_titles', 'wpseo_taxonomy_meta'];
+const FRONTEND_OPTION_PATTERNS = ['gr8\\_%', 'woocommerce\\_free\\_shipping\\_%\\_settings', 'options\\_%'];
+const FRONTEND_ORDER_META = ['_gr8_redeemed_points', '_gr8_redeem_value', '_gr8_paypal_funding', '_customer_ip_address', 'customer_ip_address'];
+const FRONTEND_USER_META = ['_woocommerce_persistent_cart_1', '__user_session_token', 'wp_user_avatars']; // session tokens: logged-in shoppers stay logged in after the switch
+
+async function migrateFrontendData() {
+  log('Storefront data…');
+  // Options
+  const like = FRONTEND_OPTION_PATTERNS.map(() => 'option_name LIKE ?').join(' OR ');
+  const optRows = await q(`SELECT option_name AS n, option_value AS v FROM ${T('options')} WHERE option_name IN (?) OR ${like}`, [FRONTEND_OPTIONS, ...FRONTEND_OPTION_PATTERNS]);
+  for (const r of optRows) { const v = php(r.v); await options.setOption(r.n, v ?? r.v ?? ''); }
+  if (await tableExists('grp_google_place')) {
+    const [place] = await q(`SELECT * FROM ${T('grp_google_place')} ORDER BY id LIMIT 1`);
+    if (place) { await options.setOption('grp_google_place', { ...place, updated: String(place.updated ?? '') }); }
+  }
+  log(`  ${optRows.length} options`);
+
+  // Private user meta the storefront needs (merged into User.meta)
+  const um = await q(`SELECT user_id AS id, meta_key AS k, meta_value AS v FROM ${T('usermeta')} WHERE meta_key IN (?)`, [FRONTEND_USER_META]);
+  let nu = 0;
+  for (const part of chunks(um, 500)) {
+    const users = await prisma.user.findMany({ where: { id: { in: part.map((r) => r.id) } }, select: { id: true, meta: true } });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    for (const r of part) {
+      const u = byId.get(r.id);
+      if (!u) continue;
+      const value = php(r.v) ?? r.v;
+      const cur = (Array.isArray(u.meta) ? u.meta : []).find((m) => m.key === r.k);
+      if (cur && JSON.stringify(cur.value) === JSON.stringify(value)) continue; // unchanged (re-run)
+      const list = (Array.isArray(u.meta) ? u.meta : []).filter((m) => m.key !== r.k);
+      list.push({ id: list.reduce((n, m) => Math.max(n, Number(m.id) || 0), 0) + 1, key: r.k, value });
+      u.meta = list;
+      await prisma.user.update({ where: { id: u.id }, data: { meta: list } });
+      nu++;
+    }
+  }
+  log(`  ${nu} user meta values`);
+
+  // Private order meta (reward redemption, PayPal funding, IP)
+  const om = [];
+  const metaTables = [['postmeta', 'post_id']];
+  if (await tableExists('wc_orders_meta')) metaTables.push(['wc_orders_meta', 'order_id']);
+  for (const [tbl, col] of metaTables) {
+    om.push(...await q(`SELECT ${col} AS id, meta_key AS k, meta_value AS v FROM ${T(tbl)} WHERE meta_key IN (?)`, [FRONTEND_ORDER_META]));
+  }
+  const byOrder = new Map();
+  for (const r of om) { if (!byOrder.has(r.id)) byOrder.set(r.id, new Map()); byOrder.get(r.id).set(r.k, r.v); }
+  let no = 0;
+  for (const part of chunks([...byOrder.keys()], 500)) {
+    const orders = await prisma.order.findMany({ where: { id: { in: part } }, select: { id: true, meta: true } });
+    for (const o of orders) {
+      const add = byOrder.get(o.id);
+      const curMeta = Array.isArray(o.meta) ? o.meta : [];
+      if ([...add].every(([k, v]) => curMeta.some((m) => m.key === k && JSON.stringify(m.value) === JSON.stringify(php(v) ?? v)))) continue; // unchanged (re-run)
+      const list = (Array.isArray(o.meta) ? o.meta : []).filter((m) => !add.has(m.key));
+      let id = list.reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);
+      for (const [k, v] of add) list.push({ id: ++id, key: k, value: php(v) ?? v });
+      await prisma.order.update({ where: { id: o.id }, data: { meta: list } });
+      no++;
+    }
+  }
+  log(`  ${no} orders with reward/payment meta`);
+
+  // Wishlists (TI WooCommerce Wishlist)
+  if (await tableExists('tinvwl_lists')) {
+    const lists = await q(`SELECT * FROM ${T('tinvwl_lists')}`);
+    const a = await insertMany('wishlist', lists.map((l) => ({
+      id: l.ID, userId: l.author, title: l.title || '', status: l.status || 'share', type: l.type || 'default', shareKey: l.share_key || '', createdAt: gmt(l.date) || new Date(),
+    })));
+    const listIds = new Set(lists.map((l) => l.ID));
+    const items = await q(`SELECT * FROM ${T('tinvwl_items')}`);
+    const b = await insertMany('wishlistItem', items.filter((i) => listIds.has(i.wishlist_id)).map((i) => ({
+      id: i.ID, wishlistId: i.wishlist_id, productId: i.product_id, variationId: i.variation_id || 0, userId: i.author, quantity: i.quantity || 1,
+      price: String(i.price ?? '0'), inStock: !!i.in_stock, formData: i.formdata || '', createdAt: gmt(i.date) || new Date(),
+    })));
+    log(`  ${a} wishlists, ${b} wishlist items`);
+  }
+
+  // Stock notify-me
+  if (await tableExists('stock_notifyme')) {
+    const rows = await q(`SELECT id, email, product_id, CAST(notified_first_time AS UNSIGNED) AS nft, CAST(notify_forever AS UNSIGNED) AS nf, create_date, update_date FROM ${T('stock_notifyme')}`);
+    const n = await insertMany('stockNotify', rows.map((r) => ({
+      id: r.id, email: r.email, productId: r.product_id, notifiedFirstTime: !!Number(r.nft), notifyForever: !!Number(r.nf), createdAt: gmt(r.create_date) || new Date(), updatedAt: gmt(r.update_date),
+    })));
+    log(`  ${n} stock notify-me requests`);
+  }
+
+  // Practitioner acknowledgement log
+  if (await tableExists('practitioner_checkbox_logs')) {
+    const rows = await q(`SELECT * FROM ${T('practitioner_checkbox_logs')}`);
+    const n = await insertMany('practitionerLog', rows.map((r) => ({
+      id: r.id, email: r.email, productId: r.product_id, recommendedByPractitioner: !!r.recommended_by_practitioner, usedUnderGuidance: !!r.used_under_guidance,
+      useResponsibly: !!r.use_responsibly, acknowledgePolicy: !!r.acknowledge_policy, ipAddress: r.ip_address || '', createdAt: gmt(r.created_at) || new Date(),
+    })));
+    log(`  ${n} practitioner log rows`);
+  }
+
+  // Gravity Forms entries
+  if (await tableExists('gf_entry')) {
+    let n = 0;
+    for await (const entries of batchesOf(`SELECT id, form_id, date_created, ip, source_url, status FROM ${T('gf_entry')} WHERE 1=1`, [], 'id', 2000)) {
+      const meta = await metaFor('gf_entry_meta', 'entry_id', entries.map((e) => e.id));
+      n += await insertMany('formEntry', entries.map((e) => {
+        const fields = Object.fromEntries(meta.get(e.id) || new Map());
+        const email = Object.values(fields).find((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || ''))) || '';
+        return { id: e.id, formId: e.form_id, email: String(email).slice(0, 191), fields, sourceUrl: String(e.source_url || '').slice(0, 500), ip: e.ip || '', status: e.status || 'active', createdAt: gmt(e.date_created) || new Date() };
+      }));
+    }
+    log(`  ${n} form entries`);
+  }
+
+  // Product ↔ pa_* term relationships (catalog tax_query filters, brand pages, filter options).
+  // gr8health links brands (pa_manufacturer) by term relationship only, not via _product_attributes.
+  const paRows = await q(`SELECT tr.object_id AS obj, tt.term_id AS term FROM ${T('term_relationships')} tr
+    JOIN ${T('term_taxonomy')} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+    JOIN ${T('posts')} p ON p.ID = tr.object_id AND p.post_type = 'product'
+    WHERE tt.taxonomy LIKE 'pa\\_%'`);
+  const okProducts = await existingIds('product', paRows.map((r) => r.obj));
+  const okTerms = await existingIds('attributeTerm', paRows.map((r) => r.term));
+  const paPairs = paRows.filter((r) => okProducts.has(r.obj) && okTerms.has(r.term)).map((r) => [r.obj, r.term]);
+  log(`  ${await linkMany('_ProductToAttributeTerm', 'Product', paPairs)} new product attribute-term links (${paPairs.length} in WordPress)`);
+
+  // Products with gallery images but no featured image (_thumbnail_id): the storefront listings
+  // (meta_query _thumbnail_id EXISTS) skip them, while Product.images[0] looks like a featured image.
+  const noThumb = await q(`SELECT p.ID AS id FROM ${T('posts')} p WHERE p.post_type = 'product'
+    AND NOT EXISTS (SELECT 1 FROM ${T('postmeta')} m WHERE m.post_id = p.ID AND m.meta_key = '_thumbnail_id')
+    AND EXISTS (SELECT 1 FROM ${T('postmeta')} m WHERE m.post_id = p.ID AND m.meta_key = '_product_image_gallery' AND m.meta_value <> '')`);
+  await options.setOption('frontend_products_without_thumbnail', noThumb.map((r) => r.id));
+  log(`  ${noThumb.length} products without a featured image`);
+  // product_cat terms without the WooCommerce "order" term meta sort first in wp_get_post_terms()
+  const noOrder = await q(`SELECT tt.term_id AS id FROM ${T('term_taxonomy')} tt WHERE tt.taxonomy = 'product_cat'
+    AND NOT EXISTS (SELECT 1 FROM ${T('termmeta')} m WHERE m.term_id = tt.term_id AND m.meta_key = 'order')`);
+  await options.setOption('frontend_product_cats_without_order', noOrder.map((r) => r.id));
+}
+
 async function reset() {
   log('Resetting target tables (administrators are kept)…');
   const order = ['orderItem', 'orderNote', 'orderRefund', 'order', 'productReview', 'productImage', 'productAttribute', 'product', 'attributeTerm', 'attribute',
     'productCategory', 'productTag', 'shippingClass', 'coupon', 'taxRate', 'taxClass', 'shippingZoneMethod', 'shippingZoneLocation', 'shippingZone',
-    'comment', 'menuItem', 'menu', 'post', 'term', 'media', 'paymentGateway', 'option'];
+    'comment', 'menuItem', 'menu', 'post', 'term', 'media', 'paymentGateway', 'option',
+    'wishlistItem', 'wishlist', 'stockNotify', 'formEntry', 'practitionerLog'];
   await prisma.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
   for (const m of order) await prisma[m].deleteMany({});
   await prisma.user.deleteMany({ where: { role: { not: 'administrator' } } });
@@ -996,6 +1151,8 @@ async function run(opts = {}, logFn = console.log) {
     if (should('taxes')) await migrateTaxesAndShipping();
     if (should('orders')) await migrateOrders();
     if (should('content')) await migrateContent();
+    if (ONLY && ONLY.includes('attributes') && !ONLY.includes('products')) await migrateAttributeTerms();
+    if (should('frontend')) await migrateFrontendData();
     await reserveIds();
     log(`Done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   } finally {

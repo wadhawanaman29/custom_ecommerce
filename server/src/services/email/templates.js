@@ -154,6 +154,8 @@ async function render(row) {
     const heading = 'Test email';
     return { to: row.to, subject: `[${siteTitle}] Test email`, html: layout(heading, `<p>This is a test email from ${esc(siteTitle)}. If you can read this, sending works.</p><p>${new Date().toISOString()}</p>`, esc(siteTitle), colors, l.woocommerce_email_header_image) };
   }
+  // Pre-rendered HTML (storefront plugin e-mails: verify account, password reset, downloads, …)
+  if (id === 'raw') return { to: row.to, subject: String(data.subject || siteTitle), html: String(data.html || ''), ...(data.attachments ? { attachments: data.attachments } : {}) };
   if (!def) throw new Error(`Unknown email "${id}"`);
   const cfg = await emailSettings(id);
   const order = row.orderId ? await prisma.order.findUnique({ where: { id: row.orderId }, include: { items: true, refunds: true } }) : null;

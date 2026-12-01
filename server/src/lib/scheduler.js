@@ -4,6 +4,8 @@
 const tasks = [
   { name: 'scheduled sales', everyMs: 5 * 60 * 1000, run: () => require('../services/scheduled-sales').runScheduledSales() },
   { name: 'email queue', everyMs: 30 * 1000, run: () => require('../services/email/mailer').processQueue() },
+  // gr8_daily_birthday_cron (GR8 rewards plugin): checked hourly, runs once per day
+  { name: 'rewards birthday points', everyMs: 60 * 60 * 1000, run: () => require('../routes/frontend/lib/rewards').dailyBirthdayCron() },
 ];
 
 function start() {

@@ -48,7 +48,7 @@ const bool = (v) => v === true || v === 'true' || v === 1 || v === '1' || v === 
 function mediaUrl(path) {
   if (!path) return '';
   if (/^https?:\/\//i.test(path)) return path;
-  return `${config.siteUrl}/wp-content/uploads/${path.replace(/^\/+/, '')}`;
+  return `${config.mediaBaseUrl || `${config.siteUrl}/wp-content/uploads`}/${path.replace(/^\/+/, '')}`;
 }
 
 // meta_data in WC format: [{ id, key, value }]

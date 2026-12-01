@@ -70,6 +70,10 @@ app.use('/wp-json', (req, res, next) => {
 });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+// Storefront API (gr8health "frontend-apis" plugin port). Mounted before the WC/WP auth + cache layer:
+// it has its own fixed-key auth, and the storefront POSTs reads, which must not flush the GET cache.
+app.use('/wp-json/frontend-api/v1', require('./routes/frontend'));
+
 app.use('/wp-json', authenticate, clearOnWrite());
 
 // ── WooCommerce REST API ──
@@ -132,7 +136,7 @@ app.get(['/wp-json', '/wp-json/'], async (req, res, next) => {
       home: config.frontendUrl,
       gmt_offset: String(o.gmt_offset),
       timezone_string: o.timezone_string,
-      namespaces: ['wp/v2', 'wc/v3', 'wc/v2', 'jwt-auth/v1', 'menus/v1', 'custom/v1'],
+      namespaces: ['wp/v2', 'wc/v3', 'wc/v2', 'jwt-auth/v1', 'menus/v1', 'custom/v1', 'frontend-api/v1'],
       authentication: { 'application-passwords': {}, jwt: { endpoint: `${config.siteUrl}/wp-json/jwt-auth/v1/token` } },
       routes: {},
     });
