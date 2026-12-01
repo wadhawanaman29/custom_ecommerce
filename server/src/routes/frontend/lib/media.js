@@ -52,7 +52,10 @@ const guid = (media) => (media ? mediaUrl(media.path) : '');
 // wp_get_attachment__d($id) → { alt, src, title }
 async function attachmentData(id) {
   const m = await getMedia(id);
-  return { alt: m ? m.altText || '' : '', src: guid(m), title: m ? m.title || '' : '' };
+  // the attachment guid keeps the uploaded file name: for big images WordPress' _wp_attached_file is
+  // the "-scaled" copy, the guid is not (true for all 319 scaled attachments in the gr8health dump)
+  const src = m ? mediaUrl(String(m.path).replace(/-scaled(\.[A-Za-z0-9]+)$/, '$1')) : '';
+  return { alt: m ? m.altText || '' : '', src, title: m ? m.title || '' : '' };
 }
 // wp_get_attachment__d_sizebased($id) → medium_large src
 async function attachmentDataSized(id, size = 'medium_large') {

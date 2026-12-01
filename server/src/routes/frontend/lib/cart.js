@@ -148,7 +148,7 @@ async function cartSummary(items, { variant, userRow }) {
     if (!p) continue; // wc_get_product() false (live fatals for update/delete; skipped here)
     if (variant === 'detail' && !(await hasProductAccess(p, userRow))) continue;
     const info = {};
-    const price = fmtPrice(p.price);
+    const price = fmtPrice(p.price, p.priceText);
     const imageId = p.images && p.images[0] ? p.images[0].mediaId : '';
     const qty = val.quantity;
     const lineTotal = phpRound(num(qty) * num(price), 2);

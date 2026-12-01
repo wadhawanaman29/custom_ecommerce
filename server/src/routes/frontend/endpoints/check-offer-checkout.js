@@ -37,9 +37,9 @@ async function giftProduct(p, offerType) {
     id: p.id,
     name: htmlDecode(p.name),
     slug: p.slug,
-    price: fmtPrice(p.price),
-    regular_price: fmtPrice(p.regularPrice),
-    sale_price: fmtPrice(p.salePrice),
+    price: fmtPrice(p.price, p.priceText),
+    regular_price: fmtPrice(p.regularPrice, p.regularPriceText),
+    sale_price: fmtPrice(p.salePrice, p.salePriceText),
     images: await media.imagesData(d.imageId, d.gallery),
     offer_type: offerType,
   };
@@ -82,7 +82,7 @@ async function freeGiftOffers(amount, productIds) {
       let brandTotal = 0;
       for (const it of cartItems) {
         const b = await brandOfItem(it);
-        if (b && brandMatches(b.brand, brandId)) brandTotal += num(fmtPrice(b.p.price)) * num(it.qty);
+        if (b && brandMatches(b.brand, brandId)) brandTotal += num(fmtPrice(b.p.price, b.p.priceText)) * num(it.qty);
       }
       if (gte(brandTotal, minimum) && inRange(start, end)) {
         const gift = await wc.wcGetProduct(giftIdOf(giftId));

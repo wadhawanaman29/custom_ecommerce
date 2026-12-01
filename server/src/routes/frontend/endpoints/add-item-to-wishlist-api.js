@@ -33,7 +33,7 @@ async function addItemToWishlist(req, data) {
             error(returnError);
           }
         }
-        const itemId = await wl.addItemToWishList(wishListId, { id: product.id, price: fmtPrice(product.price) }, userId);
+        const itemId = await wl.addItemToWishList(wishListId, { id: product.id, price: fmtPrice(product.price, product.priceText) }, userId);
         if (!itemId) {
           returnError.message = 'Something went wrong';
           error(returnError);

@@ -56,7 +56,7 @@ async function productDataByCoupon(code) {
   return {
     id: p.id,
     name: p.name,
-    price: fmtPrice(p.price),
+    price: fmtPrice(p.price, p.priceText),
     url: permalink(p, 'product'),
     slug: p.slug,
     images: await media.imagesData(d.imageId, d.gallery),
@@ -160,7 +160,7 @@ async function checkCouponNew(code, productIds, userId, isLogin, uemail) {
   let totalItems = 0;
   for (const [id, qty] of lines) {
     const p = prod(id);
-    if (couponType === 'percent' && excludeSale && phpGt(fmtPrice(p.regularPrice), fmtPrice(p.price))) continue;
+    if (couponType === 'percent' && excludeSale && phpGt(fmtPrice(p.regularPrice, p.regularPriceText), fmtPrice(p.price, p.priceText))) continue;
     cart.push(id);
     totalItems += num(qty);
   }
@@ -184,8 +184,8 @@ async function checkCouponNew(code, productIds, userId, isLogin, uemail) {
   let totalPrice = 0;
   for (const [id, qty] of lines) {
     const p = prod(id);
-    const price = fmtPrice(p.price);
-    if (couponType === 'percent' && excludeSale && (parseFloat(fmtPrice(p.regularPrice)) || 0) > (parseFloat(price) || 0)) continue;
+    const price = fmtPrice(p.price, p.priceText);
+    if (couponType === 'percent' && excludeSale && (parseFloat(fmtPrice(p.regularPrice, p.regularPriceText)) || 0) > (parseFloat(price) || 0)) continue;
     totalPrice += num(price) * num(qty);
   }
 

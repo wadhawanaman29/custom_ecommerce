@@ -20,14 +20,15 @@ async function setPostViews(post) {
 async function relatedProducts(postId) {
   const rows = await prisma.$queryRawUnsafe(
     "SELECT id FROM Product WHERE type <> 'variation' AND status = 'publish' AND CAST(meta AS CHAR) LIKE ?",
-    `%"${postId}"%`,
+    `%${postId}%`, // prefilter only; imported ACF ids are JSON numbers, so no quotes
   );
   const candidates = await wc.loadProducts(rows.map((r) => r.id));
   const hit = candidates.filter((p) => {
     const raw = (Array.isArray(p.meta) ? p.meta : []).find((m) => m.key === 'acf:select_blog' || m.key === 'select_blog');
     if (!raw) return false;
     const v = raw.value;
-    return (Array.isArray(v) ? v : [v]).some((x) => typeof x === 'string' && x === String(postId)) || (typeof v === 'string' && v.includes(`"${postId}"`));
+    return (Array.isArray(v) ? v : [v]).some((x) => (typeof x === 'string' || typeof x === 'number') && String(x) === String(postId))
+      || (typeof v === 'string' && v.includes(`"${postId}"`));
   });
   for (let i = hit.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [hit[i], hit[j]] = [hit[j], hit[i]]; }
   const out = [];

@@ -147,7 +147,7 @@ function htmlDecode(s) {
 }
 
 // wp_strip_all_tags
-const stripTags = (s) => String(s ?? '').replace(/<(script|style)[^>]*?>[\s\S]*?<\/\1>/gi, '').replace(/<[^>]*>/g, '').trim();
+const stripTags = (s) => String(s ?? '').replace(/<(script|style)[^>]*?>[\s\S]*?<\/\1>/gi, '').replace(/<[^>]*>/g, '').replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, ''); // PHP trim(): keeps U+00A0
 
 module.exports = { FRONTEND_APP_URL, SITE_APP_URL, permalink, wpPost, wpTerm, getTerm, productCatCount, attributeTermCount, wpUserData, getOption, htmlDecode, stripTags };
 

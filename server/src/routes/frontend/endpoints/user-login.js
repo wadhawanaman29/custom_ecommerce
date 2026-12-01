@@ -42,7 +42,7 @@ async function mergeCart(user, data) {
     const avail = await wc.validateProductForCheckout(productIn.id, productIn.qty);
     if (avail.success !== true) continue;
     const p = await prisma.product.findUnique({ where: { id: Number(productIn.id) }, select: { price: true } });
-    const price = fmtPrice(p ? p.price : '');
+    const price = fmtPrice(p ? p.price : '', p ? p.priceText : null);
     // generate_cart_id($id, 0, array(), $cart_data['cart']) — the plugin passes the cart built so far as item data
     const key = generateCartId(productIn.id, items);
     items[key] = {

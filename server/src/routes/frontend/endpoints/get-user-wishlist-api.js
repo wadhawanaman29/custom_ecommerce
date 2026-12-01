@@ -40,9 +40,9 @@ async function getUserWishlist(req, data) {
               slug: p.slug,
               description: p.description,
               sku: p.sku || '',
-              price: fmtPrice(p.price),
-              regular_price: fmtPrice(p.regularPrice),
-              sale_price: fmtPrice(p.salePrice),
+              price: fmtPrice(p.price, p.priceText),
+              regular_price: fmtPrice(p.regularPrice, p.regularPriceText),
+              sale_price: fmtPrice(p.salePrice, p.salePriceText),
               image: await media.productImgSrc(imageId),
             });
           }

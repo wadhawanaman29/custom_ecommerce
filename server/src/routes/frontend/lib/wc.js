@@ -81,9 +81,9 @@ async function productData(p) {
     short_description: p.shortDescription,
     sku: p.sku || '',
     global_unique_id: p.globalUniqueId || '',
-    price: fmtPrice(p.price),
-    regular_price: fmtPrice(p.regularPrice),
-    sale_price: fmtPrice(p.salePrice),
+    price: fmtPrice(p.price, p.priceText),
+    regular_price: fmtPrice(p.regularPrice, p.regularPriceText),
+    sale_price: fmtPrice(p.salePrice, p.salePriceText),
     date_on_sale_from: wcDateTime(p.dateOnSaleFrom),
     date_on_sale_to: wcDateTime(p.dateOnSaleTo),
     total_sales: p.totalSales || 0,
@@ -153,7 +153,7 @@ async function productExtraTags(p, data) {
   const tags = [];
   const top = await acf.getField('show_gr8_health_nutritionlist_top_pick', acf.product(p));
   if (top && !(Array.isArray(top) && !top.length)) tags.push('nutritionlist_top_pick');
-  const d = data || { regular_price: fmtPrice(p.regularPrice), sale_price: fmtPrice(p.salePrice), stock_status: p.stockStatus };
+  const d = data || { regular_price: fmtPrice(p.regularPrice, p.regularPriceText), sale_price: fmtPrice(p.salePrice, p.salePriceText), stock_status: p.stockStatus };
   const regular = parseFloat(d.regular_price) || 0;
   const sale = parseFloat(d.sale_price) || 0;
   if (regular > sale && sale) tags.push('sale');

@@ -8,9 +8,11 @@ function money(v, dp = 2) {
 }
 
 // Product prices are returned as entered (no padding), "" when empty.
-function price(v) {
+// text: the price as entered (Product.priceText etc.); used while it still equals the number.
+function price(v, text) {
   if (v === null || v === undefined || v === '') return '';
   const n = Number(v);
+  if (text !== null && text !== undefined && text !== '' && Number(text) === n) return String(text);
   return Number.isInteger(n) ? String(n) : String(parseFloat(n.toFixed(6)));
 }
 

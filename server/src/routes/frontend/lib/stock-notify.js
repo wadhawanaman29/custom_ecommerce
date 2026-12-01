@@ -53,7 +53,7 @@ async function sendStockNotification(id) {
   message = rep(message, '[site_link]', FRONTEND_APP_URL);
   message = rep(message, '[product_image]', await thumbSrc(p, 'full'));
   message = rep(message, '[product_title]', p.name);
-  message = rep(message, '[product_price]', fmtPrice(p.regularPrice));
+  message = rep(message, '[product_price]', fmtPrice(p.regularPrice, p.regularPriceText));
   message = rep(message, '[product_link]', `${FRONTEND_APP_URL}${p.slug}`);
   if (!(await sendRaw(row.email, 'Gr8Health Back in Stock', message))) return false;
   await prisma.stockNotify.update({ where: { id: row.id }, data: { notifiedFirstTime: true, updatedAt: new Date() } });

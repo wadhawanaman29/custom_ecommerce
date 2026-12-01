@@ -10,6 +10,8 @@ const registry = require('../../lib/settings-registry');
 
 // Per-run configuration (only one import runs at a time — enforced by the job runner)
 let P = 'wp_';
+// Price meta exactly as stored ("4.50"), kept beside the numeric columns for output fidelity
+const rawPrice = (v) => { const t = String(v ?? '').trim(); return t !== '' && t.length <= 32 && !Number.isNaN(Number(t)) ? t : null; };
 const T = (name) => `\`${P}${name}\``;
 let ONLY = null;
 const should = (phase) => !ONLY || ONLY.includes(phase);
@@ -521,6 +523,7 @@ async function migrateProducts() {
           sku: (m.get('_sku') || '').trim() || null,
           globalUniqueId: (m.get('_global_unique_id') || '').trim() || null,
           price: num(m.get('_price')), regularPrice: num(m.get('_regular_price')), salePrice: num(m.get('_sale_price')),
+          priceText: rawPrice(m.get('_price')), regularPriceText: rawPrice(m.get('_regular_price')), salePriceText: rawPrice(m.get('_sale_price')),
           dateOnSaleFrom: ts(m.get('_sale_price_dates_from')), dateOnSaleTo: ts(m.get('_sale_price_dates_to')),
           virtual: yes(m.get('_virtual')), downloadable: yes(m.get('_downloadable')),
           downloads: Object.entries(files).map(([id, f]) => ({ id, name: f.name || '', file: f.file || '' })),
@@ -872,8 +875,11 @@ async function migrateContent() {
   const customTerms = [];
   for (const tx of customTaxes) customTerms.push(...(await termsOf(tx)).map((t) => ({ ...t, taxonomy: tx })));
   const customTermMeta = await metaFor('termmeta', 'term_id', customTerms.map((t) => t.id));
-  const termRows = [...cats.map((t) => ({ id: t.id, taxonomy: 'category', name: t.name, slug: t.slug, description: t.description || '', parentId: t.parent || 0 })),
-    ...tags.map((t) => ({ id: t.id, taxonomy: 'post_tag', name: t.name, slug: t.slug, description: t.description || '' }))];
+  // Blog category / tag term meta (ACF "color" etc., read by the storefront blog endpoints)
+  const blogTermMeta = await metaFor('termmeta', 'term_id', [...cats, ...tags].map((t) => t.id));
+  const termRows = [];
+  for (const t of cats) termRows.push({ id: t.id, taxonomy: 'category', name: t.name, slug: t.slug, description: t.description || '', parentId: t.parent || 0, meta: await contentMeta(blogTermMeta.get(t.id)) });
+  for (const t of tags) termRows.push({ id: t.id, taxonomy: 'post_tag', name: t.name, slug: t.slug, description: t.description || '', meta: await contentMeta(blogTermMeta.get(t.id)) });
   for (const t of customTerms) {
     termRows.push({ id: t.id, taxonomy: t.taxonomy, name: t.name, slug: t.slug, description: t.description || '', parentId: t.parent || 0, meta: await contentMeta(customTermMeta.get(t.id)) });
   }
@@ -1018,6 +1024,18 @@ async function migrateFrontendData() {
   }
   log(`  ${no} orders with reward/payment meta`);
 
+  // Blog category / tag term meta (ACF "color"), for databases imported before it was copied
+  const blogTerms = await prisma.term.findMany({ where: { taxonomy: { in: ['category', 'post_tag'] } }, select: { id: true, meta: true } });
+  const btm = await metaFor('termmeta', 'term_id', blogTerms.map((t) => t.id));
+  let nt = 0;
+  for (const t of blogTerms) {
+    const meta = await contentMeta(btm.get(t.id));
+    if (JSON.stringify(meta) === JSON.stringify(Array.isArray(t.meta) ? t.meta : [])) continue; // unchanged (re-run)
+    await prisma.term.update({ where: { id: t.id }, data: { meta } });
+    nt++;
+  }
+  log(`  ${nt} blog terms with meta`);
+
   // Wishlists (TI WooCommerce Wishlist)
   if (await tableExists('tinvwl_lists')) {
     const lists = await q(`SELECT * FROM ${T('tinvwl_lists')}`);
@@ -1088,6 +1106,11 @@ async function migrateFrontendData() {
   const noOrder = await q(`SELECT tt.term_id AS id FROM ${T('term_taxonomy')} tt WHERE tt.taxonomy = 'product_cat'
     AND NOT EXISTS (SELECT 1 FROM ${T('termmeta')} m WHERE m.term_id = tt.term_id AND m.meta_key = 'order')`);
   await options.setOption('frontend_product_cats_without_order', noOrder.map((r) => r.id));
+  // Bulk-imported WP products whose post_date was saved as GMT (post_date = post_date_gmt): WordPress
+  // orders by post_date, so these sort 10 h away from where Product.createdAt puts them (lib/brands.js)
+  const gmtDated = await q(`SELECT ID AS id FROM ${T('posts')} WHERE post_type = 'product' AND post_date = post_date_gmt`);
+  await options.setOption('frontend_products_post_date_is_gmt', gmtDated.map((r) => r.id));
+  log(`  ${gmtDated.length} products with post_date = post_date_gmt`);
 }
 
 async function reset() {

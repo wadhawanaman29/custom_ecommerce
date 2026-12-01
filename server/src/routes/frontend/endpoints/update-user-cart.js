@@ -21,7 +21,7 @@ function updatedItems(action, quantity, key, items, product, newQty) {
   } else {
     qty = cart.num(qty) + 1;
   }
-  const total = cart.phpRound(cart.num(qty) * cart.num(fmtPrice(product.price)), 2);
+  const total = cart.phpRound(cart.num(qty) * cart.num(fmtPrice(product.price, product.priceText)), 2);
   return items.map(([k, v]) => (k === key ? [k, { ...v, quantity: qty, line_subtotal: total, line_total: total }] : [k, v]));
 }
 
@@ -49,7 +49,7 @@ async function updateUserCartItems(req, data) {
             } else if (action === 'add' && cart.looseEq(newQty, 0)) {
               const cartItems = cartData && cartData.cart && typeof cartData.cart === 'object' ? cartData.cart : null;
               const key = cart.generateCartId(productId, cartItems);
-              const price = fmtPrice(product.price);
+              const price = fmtPrice(product.price, product.priceText);
               const item = {
                 key,
                 product_id: productId,

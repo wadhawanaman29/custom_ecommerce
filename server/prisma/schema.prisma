@@ -119,6 +119,11 @@ model Product {
   price             Decimal?  @db.Decimal(19, 4)
   regularPrice      Decimal?  @db.Decimal(19, 4)
   salePrice         Decimal?  @db.Decimal(19, 4)
+  // Prices exactly as entered in WooCommerce ("4.50"), used for output while they still equal the
+  // numeric columns; a later numeric edit makes them stale and output falls back to the number
+  priceText         String?   @db.VarChar(32)
+  regularPriceText  String?   @db.VarChar(32)
+  salePriceText     String?   @db.VarChar(32)
   dateOnSaleFrom    DateTime?
   dateOnSaleTo      DateTime?
 
