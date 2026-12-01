@@ -225,6 +225,68 @@ export function EmailLog() {
   );
 }
 
+// ───────── Stock Notify Me ─────────
+const STOCK_LABEL = { instock: ['In stock', 'completed'], outofstock: ['Out of stock', 'failed'], onbackorder: ['On backorder', 'on-hold'] };
+export function StockNotify() {
+  const [notice, showNotice, closeNotice] = useNotice();
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('waiting');
+  const [inStock, setInStock] = useState(false);
+  const [search, setSearch] = useState('');
+  const [sending, setSending] = useState(null);
+  const [data, setData] = useState({ rows: [], total: 0, pages: 0, loading: true });
+  const load = () => api.list(P('stock-notify'), { page, status, search, in_stock: inStock ? '1' : '' })
+    .then((r) => setData({ rows: r.data, total: r.total, pages: r.totalPages, loading: false }))
+    .catch((e) => showNotice('error', e.message));
+  useEffect(() => { load(); }, [page, status, search, inStock]); // eslint-disable-line react-hooks/exhaustive-deps
+  const send = (r) => {
+    setSending(r.id);
+    api.post(P(`stock-notify/${r.id}/send`))
+      .then((row) => { showNotice('success', `Back-in-stock email sent to ${r.email}.`); setData((d) => ({ ...d, rows: d.rows.map((x) => (x.id === r.id ? { ...x, ...row } : x)) })); })
+      .catch((e) => showNotice('error', e.message))
+      .finally(() => setSending(null));
+  };
+  return (
+    <>
+      <PageHeader title="Stock Notify" />
+      <p className="muted">Customers who asked to be told when a product is back in stock. Send each one the back-in-stock email once the product is available again.</p>
+      <Notice notice={notice} onClose={closeNotice} />
+      <div className="tablenav">
+        <div className="actions">
+          <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} aria-label="Status">
+            <option value="waiting">Not sent yet</option><option value="sent">Sent</option><option value="">All</option>
+          </select>
+          <label className="flex"><input type="checkbox" checked={inStock} onChange={(e) => { setPage(1); setInStock(e.target.checked); }} /> Product back in stock</label>
+          <form className="flex" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(e.target.q.value); }}><input type="search" name="q" placeholder="Email or product…" /><button type="submit" className="button">Search</button></form>
+        </div>
+        <Pagination page={page} total={data.total} totalPages={data.pages} onPage={setPage} />
+      </div>
+      <table className="wp-list-table">
+        <thead><tr><th>Email</th><th>Product</th><th>Stock</th><th>Notification sent</th><th>Date</th><th>Sent date</th><th /></tr></thead>
+        <tbody>
+          {data.loading && <tr className="empty"><td colSpan={7}><Loading /></td></tr>}
+          {data.rows.map((r) => {
+            const p = r.product;
+            const [label, cls] = p ? STOCK_LABEL[p.stockStatus] || [p.stockStatus, 'pending'] : ['Product deleted', 'cancelled'];
+            return (
+              <tr key={r.id}>
+                <td>{r.email}</td>
+                <td>{p ? <Link to={`/products/${p.id}`}>{decodeHtml(p.name)}</Link> : <span className="muted">#{r.productId}</span>}</td>
+                <td><span className={`status status-${cls}`}>{label}</span>{p && p.manageStock && p.stockQuantity !== null && <div className="muted">{p.stockQuantity} left</div>}</td>
+                <td>{r.notifiedFirstTime ? 'Yes' : 'No'}</td>
+                <td>{date(r.createdAt, true)}</td>
+                <td>{r.updatedAt && r.notifiedFirstTime ? date(r.updatedAt, true) : <span className="muted">—</span>}</td>
+                <td>{p && <button type="button" className="button button-small" disabled={sending === r.id} onClick={() => send(r)}>{r.notifiedFirstTime ? 'Send again' : 'Send email'}</button>}</td>
+              </tr>
+            );
+          })}
+          {!data.loading && !data.rows.length && <tr className="empty"><td colSpan={7}>No requests.</td></tr>}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 // ───────── Order export ─────────
 const ALL_STATUSES = ['pending', 'processing', 'on-hold', 'completed', 'cancelled', 'refunded', 'failed'];
 export function OrderExport() {

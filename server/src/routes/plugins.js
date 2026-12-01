@@ -29,7 +29,7 @@ const PLUGINS = [
   // next batches
   ['GR8 Rewards System', 'planned', 'Batch 2 — needs plugin code'],
   ['Gr8Health Cart Rewards', 'planned', 'Batch 2 — needs plugin code'],
-  ['Custom Stock Notify Me plugin', 'planned', 'Batch 2 — needs plugin code'],
+  ['Custom Stock Notify Me plugin', 'built', 'Plugins → Stock Notify (+ storefront notify-me API)'],
   ['Practitioner Consent Logger', 'planned', 'Batch 2 — needs plugin code'],
   ['gr8Health CRM — Order Push', 'planned', 'Batch 2 — needs plugin code'],
   ['TI WooCommerce Wishlist', 'planned', 'Batch 2'],
@@ -151,6 +151,47 @@ router.post('/email-log/:id/resend', manage, ah(async (req, res) => {
   const copy = await prisma.emailLog.create({ data: { template: row.template, to: row.to, orderId: row.orderId, userId: row.userId, data: row.data || undefined } });
   setImmediate(() => mailer().processQueue());
   res.status(202).json({ queued: true, id: copy.id });
+}));
+
+// ── Stock Notify Me (WP admin page "All Subscriber List"): back-in-stock requests from the storefront,
+// sent one at a time by staff once the product is back ──
+router.get('/stock-notify', manage, ah(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const per = 50;
+  const where = {};
+  if (req.query.status === 'sent') where.notifiedFirstTime = true;
+  if (req.query.status === 'waiting') where.notifiedFirstTime = false;
+  if (req.query.product_id) where.productId = parseInt(req.query.product_id, 10) || 0;
+  const q = String(req.query.search || '').trim();
+  if (q) {
+    const products = await prisma.product.findMany({ where: { name: { contains: q } }, select: { id: true }, take: 500 });
+    where.OR = [{ email: { contains: q } }, { productId: { in: products.map((p) => p.id) } }];
+  }
+  if (req.query.in_stock === '1') {
+    const ids = await prisma.stockNotify.findMany({ where: { ...where }, select: { productId: true }, distinct: ['productId'] });
+    const inStock = await prisma.product.findMany({ where: { id: { in: ids.map((r) => r.productId) }, stockStatus: { not: 'outofstock' } }, select: { id: true } });
+    where.productId = { in: inStock.map((p) => p.id) };
+  }
+  const [total, rows] = await Promise.all([
+    prisma.stockNotify.count({ where }),
+    prisma.stockNotify.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * per, take: per }),
+  ]);
+  const products = await prisma.product.findMany({
+    where: { id: { in: [...new Set(rows.map((r) => r.productId))] } },
+    select: { id: true, name: true, slug: true, stockStatus: true, stockQuantity: true, manageStock: true },
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  res.set('X-WP-Total', String(total));
+  res.set('X-WP-TotalPages', String(Math.ceil(total / per)));
+  res.json(rows.map((r) => ({ ...r, product: byId.get(r.productId) || null })));
+}));
+router.post('/stock-notify/:id/send', manage, ah(async (req, res) => {
+  const id = intParam(req.params.id);
+  const row = await prisma.stockNotify.findUnique({ where: { id } });
+  if (!row) throw new ApiError(404, 'not_found', 'Not found.');
+  const ok = await require('./frontend/lib/stock-notify').sendStockNotification(id);
+  if (!ok) throw new ApiError(500, 'send_failed', 'The email could not be sent (product missing or mail error).');
+  res.json(await prisma.stockNotify.findUnique({ where: { id } }));
 }));
 
 // ── Order export (Advanced Order Export): streams CSV in ID batches — works for any number of orders ──

@@ -808,7 +808,7 @@ async function migrateOrders() {
         const op = ops.get(r.id) || {};
         const a = addrs.get(r.id) || {};
         return {
-          id: r.id, parentId: r.parent_order_id || 0, number: m.get('_order_number') || String(r.id), orderKey: op.order_key || '', createdVia: op.created_via || 'checkout',
+          id: r.id, parentId: r.parent_order_id || 0, number: m.get('_order_number') || String(r.id), orderKey: op.order_key || '', createdVia: op.created_via || '',
           version: op.woocommerce_version || '', status: STATUS_MAP(r.status), currency: r.currency || 'USD', pricesIncludeTax: op.prices_include_tax === 1,
           discountTotal: num(op.discount_total_amount) || 0, discountTax: num(op.discount_tax_amount) || 0, shippingTotal: num(op.shipping_total_amount) || 0,
           shippingTax: num(op.shipping_tax_amount) || 0, cartTax: (num(r.tax_amount) || 0) - (num(op.shipping_tax_amount) || 0), total: num(r.total_amount) || 0, totalTax: num(r.tax_amount) || 0,
@@ -839,7 +839,7 @@ async function migrateOrders() {
         const orderTax = num(g('_order_tax')) || 0;
         const shipTax = num(g('_order_shipping_tax')) || 0;
         return {
-          id: r.ID, parentId: r.post_parent || 0, number: g('_order_number') || String(r.ID), orderKey: g('_order_key') || '', createdVia: g('_created_via') || 'checkout',
+          id: r.ID, parentId: r.post_parent || 0, number: g('_order_number') || String(r.ID), orderKey: g('_order_key') || '', createdVia: g('_created_via') || '',
           version: g('_order_version') || '', status: STATUS_MAP(r.post_status), currency: g('_order_currency') || 'USD', pricesIncludeTax: yes(g('_prices_include_tax')),
           discountTotal: num(g('_cart_discount')) || 0, discountTax: num(g('_cart_discount_tax')) || 0, shippingTotal: num(g('_order_shipping')) || 0, shippingTax: shipTax,
           cartTax: orderTax, total: num(g('_order_total')) || 0, totalTax: orderTax + shipTax,

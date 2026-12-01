@@ -6,6 +6,11 @@ const tasks = [
   { name: 'email queue', everyMs: 30 * 1000, run: () => require('../services/email/mailer').processQueue() },
   // gr8_daily_birthday_cron (GR8 rewards plugin): checked hourly, runs once per day
   { name: 'rewards birthday points', everyMs: 60 * 60 * 1000, run: () => require('../routes/frontend/lib/rewards').dailyBirthdayCron() },
+  // publish_future_post: scheduled posts / products go live at their date
+  { name: 'publish scheduled posts', everyMs: 60 * 1000, run: () => require('../services/cron').publishFuturePosts() },
+  // woocommerce_cancel_unpaid_orders: only orders created_via "checkout" (none on gr8health — the
+  // storefront checkout leaves created_via empty, so live never auto-cancels)
+  { name: 'cancel unpaid orders', everyMs: 10 * 60 * 1000, run: () => require('../services/cron').cancelUnpaidOrders() },
 ];
 
 function start() {

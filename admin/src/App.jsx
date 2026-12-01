@@ -37,7 +37,7 @@ import ContentList from './pages/content/ContentList';
 import ContentEdit from './pages/content/ContentEdit';
 import ContentTypes from './pages/tools/ContentTypes';
 import {
-  AutoSku, EmailLog, OrderExport, OrderNumbers, PluginsOverview, Smtp, StorewideSale,
+  AutoSku, EmailLog, OrderExport, OrderNumbers, PluginsOverview, Smtp, StockNotify, StorewideSale,
 } from './pages/plugins/PluginPages';
 import { ContentTypesProvider, useContentTypes } from './contentTypes';
 import { wp } from './api';
@@ -128,6 +128,7 @@ export default function App() {
         <Route path="plugins/smtp" element={<Smtp />} />
         <Route path="plugins/email-log" element={<EmailLog />} />
         <Route path="plugins/order-export" element={<OrderExport />} />
+        <Route path="plugins/stock-notify" element={<StockNotify />} />
         <Route path="content/:type" element={<ContentList />} />
         <Route path="content/:type/new" element={<ContentEdit />} />
         <Route path="content/:type/tax/:tax" element={<CustomTaxonomyPage />} />

@@ -267,7 +267,7 @@ async function createOrderLatest(req, data) {
   if (userIPAddress) orderMeta.push({ key: 'customer_ip_address', value: userIPAddress });
   const body = {
     customer_id: currentUserId,
-    created_via: 'checkout',
+    created_via: '', // wc_create_order() in the PHP never sets created_via, so live orders have none (and are never auto-cancelled)
     billing: O.mergeAddress({}, billingData, 'billing'),
     shipping: O.mergeAddress({}, shippingData, 'shipping'),
     line_items: [...lineItemsIn, ...giftLines, ...protectionLines],

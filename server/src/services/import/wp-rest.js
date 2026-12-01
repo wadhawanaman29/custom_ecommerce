@@ -404,7 +404,7 @@ async function run(opts, log = console.log) {
         if (existingOrders.has(o.id)) continue;
         const total = (k) => num(o[k]) || 0;
         await insert('order', [{
-          id: o.id, parentId: o.parent_id || 0, number: String(o.number || o.id), orderKey: o.order_key || '', createdVia: o.created_via || 'checkout', version: o.version || '',
+          id: o.id, parentId: o.parent_id || 0, number: String(o.number || o.id), orderKey: o.order_key || '', createdVia: o.created_via || '', version: o.version || '',
           status: o.status, currency: o.currency || 'USD', pricesIncludeTax: !!o.prices_include_tax,
           discountTotal: total('discount_total'), discountTax: total('discount_tax'), shippingTotal: total('shipping_total'), shippingTax: total('shipping_tax'),
           cartTax: total('cart_tax'), total: total('total'), totalTax: total('total_tax'),
