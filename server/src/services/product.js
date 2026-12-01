@@ -207,7 +207,8 @@ async function resolveVariationAttributes(attrs) {
 
 const termConnect = (list) => idArr(list).map((id) => ({ id }));
 
-async function createOrUpdateProduct(body, s, existing = null) {
+// opts.forceId: create with this ID when it is free (CSV import keeps the file's IDs, like WooCommerce)
+async function createOrUpdateProduct(body, s, existing = null, opts = {}) {
   if (has(body, 'type') && !PRODUCT_TYPES.includes(body.type)) {
     throw badRequest('rest_invalid_param', 'Invalid parameter(s): type');
   }
@@ -238,7 +239,7 @@ async function createOrUpdateProduct(body, s, existing = null) {
       if (relationData.categories) relationData.categories = { connect: relationData.categories.set };
       if (relationData.tags) relationData.tags = { connect: relationData.tags.set };
       if (relationData.brands) relationData.brands = { connect: relationData.brands.set };
-      product = await tx.product.create({ data: { ...data, ...relationData } });
+      product = await tx.product.create({ data: { ...(opts.forceId ? { id: opts.forceId } : {}), ...data, ...relationData } });
     }
     if (mediaIds) await setImages(tx, product.id, mediaIds);
     if (attributes) {
@@ -251,7 +252,7 @@ async function createOrUpdateProduct(body, s, existing = null) {
   return saved;
 }
 
-async function createOrUpdateVariation(parent, body, s, existing = null) {
+async function createOrUpdateVariation(parent, body, s, existing = null, opts = {}) {
   const data = await scalarData(body, existing, s);
   if (has(body, 'attributes')) data.variationAttributes = await resolveVariationAttributes(body.attributes);
   // Variation name: "Parent – Option, Option" like WC
@@ -267,7 +268,7 @@ async function createOrUpdateVariation(parent, body, s, existing = null) {
   const variation = await prisma.$transaction(async (tx) => {
     const v = existing
       ? await tx.product.update({ where: { id: existing.id }, data })
-      : await tx.product.create({ data });
+      : await tx.product.create({ data: { ...(opts.forceId ? { id: opts.forceId } : {}), ...data } });
     if (mediaIds) await setImages(tx, v.id, mediaIds);
     return v;
   });

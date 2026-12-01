@@ -171,6 +171,7 @@ export default function ProductsList() {
   return (
     <>
       <PageHeader title="Products" action="Add New" actionTo="/products/new">
+        <Link className="page-title-action" to="/products/import">Import</Link>
         <button type="button" className="page-title-action" disabled={exporting} onClick={exportCsv}>{exporting ? 'Exporting…' : 'Export'}</button>
         <button type="button" className="page-title-action" onClick={() => setScreenOpts(true)}>Screen Options</button>
       </PageHeader>

@@ -277,6 +277,32 @@ router.get('/export/orders', manage, ah(async (req, res) => {
   res.end();
 }));
 
+// ── Product CSV import (WooCommerce → Products → Import): the file from Products → Export of any
+// WooCommerce site, or from this dashboard's export. Runs as a background job ──
+const csvUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
+router.post('/import/products', can('edit_products'), csvUpload.single('file'), ah(async (req, res) => {
+  if (!req.file) throw badRequest('no_file', 'Choose a CSV file to import.');
+  const text = req.file.buffer.toString('utf8');
+  const flag = (k) => ['1', 'true', 'on', 'yes'].includes(String(req.body[k] || '').toLowerCase());
+  const opts = { updateExisting: flag('update_existing'), skuOnly: flag('sku_only'), dryRun: flag('dry_run') };
+  const { importProductsCsv } = require('../services/import/product-csv');
+  const job = jobs.start('product-import', `${opts.dryRun ? 'Test import' : 'Import'}: ${req.file.originalname}`, (ctx) => importProductsCsv(text, opts, ctx));
+  res.status(202).json(jobs.out(job));
+}));
+
+// ── WordPress export file import (WordPress → Tools → Import → WordPress): posts, pages, custom
+// post types, terms, attachments, comments, custom fields ──
+const xmlUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
+router.post('/import/content', can('edit_others_posts'), xmlUpload.single('file'), ah(async (req, res) => {
+  if (!req.file) throw badRequest('no_file', 'Choose a WordPress export (.xml) file to import.');
+  const xml = req.file.buffer.toString('utf8');
+  const flag = (k) => ['1', 'true', 'on', 'yes'].includes(String(req.body[k] || '').toLowerCase());
+  const opts = { updateExisting: flag('update_existing'), sameSite: flag('same_site'), dryRun: flag('dry_run'), userId: req.user.id };
+  const { importWxr } = require('../services/import/wxr');
+  const job = jobs.start('content-import', `${opts.dryRun ? 'Test import' : 'Import'}: ${req.file.originalname}`, (ctx) => importWxr(xml, opts, ctx));
+  res.status(202).json(jobs.out(job));
+}));
+
 // ── Products list helpers: status tab counts (incl. custom statuses like "redirect") + CSV export ──
 router.get('/products/status-counts', can('edit_products'), ah(async (req, res) => {
   const rows = await prisma.product.groupBy({ by: ['status'], where: { type: { not: 'variation' } }, _count: { _all: true } });
@@ -285,6 +311,21 @@ router.get('/products/status-counts', can('edit_products'), ah(async (req, res) 
   res.json({ all, ...counts });
 }));
 
+// WooCommerce export format for term lists: names decoded, "\," for commas inside a name, categories
+// as their full path from the top ("Parent > Child") so the file can be imported back
+const decodeName = (n) => String(n || '').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const escName = (n) => decodeName(n).replace(/,/g, '\\,');
+let catPathCache = null;
+async function loadCategoryPaths() {
+  const all = await prisma.productCategory.findMany({ select: { id: true, name: true, parentId: true } });
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const path = (c, seen = new Set()) => {
+    if (!c || seen.has(c.id)) return [];
+    seen.add(c.id);
+    return [...path(byId.get(c.parentId), seen), escName(c.name).replace(/>/g, '&gt;')];
+  };
+  catPathCache = new Map(all.map((c) => [c.id, path(c).join(' > ')]));
+}
 const metaVal = (p, key) => { const m = (Array.isArray(p.meta) ? p.meta : []).find((x) => x.key === key); return m ? m.value : ''; };
 const PRODUCT_COLUMNS = {
   id: ['ID', (p) => p.id],
@@ -310,11 +351,11 @@ const PRODUCT_COLUMNS = {
   weight: ['Weight', (p) => p.weight], length: ['Length', (p) => p.length], width: ['Width', (p) => p.width], height: ['Height', (p) => p.height],
   reviews_allowed: ['Allow customer reviews?', (p) => (p.reviewsAllowed ? 1 : 0)],
   purchase_note: ['Purchase note', (p) => p.purchaseNote],
-  sale_price: ['Sale price', (p) => (p.salePrice === null ? '' : Number(p.salePrice))],
-  regular_price: ['Regular price', (p) => (p.regularPrice === null ? '' : Number(p.regularPrice))],
-  categories: ['Categories', (p) => p.categories.map((c) => c.name).join(', ')],
-  tags: ['Tags', (p) => p.tags.map((t) => t.name).join(', ')],
-  brands: ['Brands', (p) => p.brands.map((b) => b.name).join(', ')],
+  sale_price: ['Sale price', (p) => require('../lib/format').price(p.salePrice, p.salePriceText)],
+  regular_price: ['Regular price', (p) => require('../lib/format').price(p.regularPrice, p.regularPriceText)],
+  categories: ['Categories', (p) => p.categories.map((c) => (catPathCache && catPathCache.get(c.id)) || escName(c.name)).join(', ')],
+  tags: ['Tags', (p) => p.tags.map((t) => escName(t.name)).join(', ')],
+  brands: ['Brands', (p) => p.brands.map((b) => escName(b.name)).join(', ')],
   shipping_class: ['Shipping class', (p) => (p.shippingClass ? p.shippingClass.name : '')],
   images: ['Images', (p) => p.images.map((i) => (i.media ? require('../lib/format').mediaUrl(i.media.path) : '')).filter(Boolean).join(', ')],
   parent: ['Parent', (p) => (p.parentId ? `id:${p.parentId}` : '')],
@@ -338,12 +379,13 @@ router.get('/export/products', can('edit_products'), ah(async (req, res) => {
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', `attachment; filename="wc-product-export-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.write(`﻿${cols.map((c) => esc(PRODUCT_COLUMNS[c][0])).join(',')}\n`);
+  await loadCategoryPaths();
   let lastId = 0;
   for (;;) {
     const rows = await prisma.product.findMany({
       where: { ...where, id: { gt: lastId } }, orderBy: { id: 'asc' }, take: 500,
       include: {
-        categories: { select: { name: true } }, tags: { select: { name: true } }, brands: { select: { name: true } },
+        categories: { select: { id: true, name: true } }, tags: { select: { name: true } }, brands: { select: { name: true } },
         shippingClass: { select: { name: true } }, images: { orderBy: { position: 'asc' }, include: { media: { select: { path: true } } } },
       },
     });

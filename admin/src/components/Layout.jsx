@@ -34,7 +34,7 @@ const MENU = [
     { to: '/plugins/order-export', label: 'Order Export' }, { to: '/plugins/stock-notify', label: 'Stock Notify' },
   ] },
   { label: 'Users', icon: '👤', base: '/users', perm: 'users', children: [{ to: '/users', label: 'All Users', end: true }, { to: '/users/new', label: 'Add New' }] },
-  { label: 'Tools', icon: '⚒', base: '/tools', perm: 'settings', children: [{ to: '/tools/import', label: 'Import from WordPress' }, { to: '/tools/content-types', label: 'Content Types' }, { to: '/tools/api-keys', label: 'REST API keys' }] },
+  { label: 'Tools', icon: '⚒', base: '/tools', perm: 'settings', children: [{ to: '/tools/import', label: 'Import from WordPress' }, { to: '/tools/import-file', label: 'Import WordPress file' }, { to: '/tools/content-types', label: 'Content Types' }, { to: '/tools/api-keys', label: 'REST API keys' }] },
   { label: 'Settings', icon: '⚙', base: '/settings', perm: 'settings', children: [{ to: '/settings', label: 'General', end: true }, { to: '/settings/reading', label: 'Reading' }] },
 ];
 

@@ -12,6 +12,7 @@ import ProductEdit from './pages/products/ProductEdit';
 import Attributes from './pages/products/Attributes';
 import AttributeTerms from './pages/products/AttributeTerms';
 import Reviews from './pages/products/Reviews';
+import ProductImport from './pages/products/ProductImport';
 import TermsPage from './pages/TermsPage';
 import OrdersList from './pages/orders/OrdersList';
 import OrderEdit from './pages/orders/OrderEdit';
@@ -28,6 +29,7 @@ import WooSettings from './pages/settings/WooSettings';
 import SiteSettings from './pages/settings/SiteSettings';
 import Reports from './pages/settings/Reports';
 import Import from './pages/tools/Import';
+import ContentImport from './pages/tools/ContentImport';
 import {
   CategoriesReport, CouponsReport, OrdersReport, Overview, ProductsReport, RevenueReport, TaxesReport,
 } from './pages/analytics/Reports';
@@ -70,6 +72,7 @@ export default function App() {
 
         <Route path="products" element={<ProductsList />} />
         <Route path="products/new" element={<ProductEdit />} />
+        <Route path="products/import" element={<ProductImport />} />
         <Route path="products/:id" element={<ProductEdit />} />
         <Route path="products/categories" element={<TermsPage kind="product_cat" />} />
         <Route path="products/tags" element={<TermsPage kind="product_tag" />} />
@@ -119,6 +122,7 @@ export default function App() {
         <Route path="users/:id" element={<UserEdit kind="user" />} />
 
         <Route path="tools/import" element={<Import />} />
+        <Route path="tools/import-file" element={<ContentImport />} />
         <Route path="tools/api-keys" element={<ApiKeys />} />
         <Route path="tools/content-types" element={<ContentTypes />} />
         <Route path="plugins" element={<PluginsOverview />} />
