@@ -47,7 +47,7 @@ async function main() {
       await prisma.taxClass.upsert({ where: { slug }, create: { slug, name }, update: {} });
     }
     if (!(await prisma.productCategory.findUnique({ where: { slug: 'uncategorized' } }))) {
-      await prisma.productCategory.create({ data: { name: 'Uncategorized', slug: 'uncategorized' } });
+      await prisma.productCategory.create({ data: { name: 'Uncategorized', slug: 'uncategorized', description: '' } });
     }
     if (!(await prisma.term.findUnique({ where: { taxonomy_slug: { taxonomy: 'category', slug: 'uncategorized' } } }))) {
       await prisma.term.create({ data: { taxonomy: 'category', name: 'Uncategorized', slug: 'uncategorized' } });

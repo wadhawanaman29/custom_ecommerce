@@ -74,7 +74,7 @@ function termRouter({ model, idCode, serialize, include, writable, hasParent, ha
     Object.assign(data, await writable(body, existing));
     const t = existing
       ? await delegate().update({ where: { id: existing.id }, data })
-      : await delegate().create({ data });
+      : await delegate().create({ data: { description: '', ...data } });
     return find(t.id);
   }
 
@@ -287,7 +287,7 @@ async function saveTerm(attr, body, existing) {
   }
   return existing
     ? prisma.attributeTerm.update({ where: { id: existing.id }, data: d })
-    : prisma.attributeTerm.create({ data: { ...d, attributeId: attr.id } });
+    : prisma.attributeTerm.create({ data: { description: '', ...d, attributeId: attr.id } });
 }
 
 attributes.get('/:aid(\\d+)/terms', publicRead('read'), cached(), ah(async (req, res) => {

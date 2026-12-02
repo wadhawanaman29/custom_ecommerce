@@ -97,7 +97,7 @@ function makeResolver({ dryRun }) {
       stats.created[statKey]++;
       if (dryRun) return -1;
       const slug = await uniqueSlug(name, async (s) => !!(await prisma[model].findFirst({ where: { slug: s }, select: { id: true } })));
-      const data = { name: name.replace(/&(?!amp;)/g, '&amp;'), slug };
+      const data = { name: name.replace(/&(?!amp;)/g, '&amp;'), slug, description: '' };
       if (parentId !== undefined) data.parentId = parentId || null;
       return (await prisma[model].create({ data })).id;
     });
@@ -132,7 +132,7 @@ function makeResolver({ dryRun }) {
       if (row) return row.slug;
       stats.created.shippingClasses++;
       if (dryRun) return slugify(v);
-      return (await prisma.shippingClass.create({ data: { name: v, slug: slugify(v) } })).slug;
+      return (await prisma.shippingClass.create({ data: { name: v, slug: slugify(v), description: '' } })).slug;
     });
   }
   // Images: an existing media row with the same file (URL under /uploads/, or file name), else the
@@ -190,7 +190,7 @@ function makeResolver({ dryRun }) {
         const t = await prisma.attributeTerm.findFirst({ where: { attributeId, name: v }, select: { id: true } });
         if (t) return t.id;
         const slug = await uniqueSlug(v, async (s) => !!(await prisma.attributeTerm.findFirst({ where: { attributeId, slug: s }, select: { id: true } })));
-        return (await prisma.attributeTerm.create({ data: { attributeId, name: v, slug } })).id;
+        return (await prisma.attributeTerm.create({ data: { attributeId, name: v, slug, description: '' } })).id;
       });
     }
   }
