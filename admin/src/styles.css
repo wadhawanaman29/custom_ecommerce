@@ -275,3 +275,18 @@ th.sortable:hover { color: var(--primary); }
 .acf-table td { vertical-align: middle; background: #fff !important; }
 .acf-table th { background: #f6f7f7; font-size: 13px; }
 .acf-repeater .right { margin: 6px 0 0; }
+
+/* ACF select2-style multi-select (taxonomy multi_select, select multiple, post object multiple) */
+.tag-select { position: relative; }
+.tag-select-box { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 30px; padding: 3px 6px; border: 1px solid #8c8f94; border-radius: 4px; background: #fff; cursor: text; }
+.tag-select-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.tag-select-box input[type="text"] { flex: 1; min-width: 120px; border: 0; box-shadow: none; padding: 2px; min-height: 22px; background: transparent; }
+.tag-select-box input[type="text"]:focus { box-shadow: none; }
+.tag-select-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px 1px 4px; border: 1px solid var(--border); border-radius: 3px; background: #f0f0f1; font-size: 13px; line-height: 1.6; }
+.tag-select-tag button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
+.tag-select-tag button:hover { color: var(--danger); }
+.tag-select-menu { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 240px; overflow: auto; background: #fff; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
+.tag-select-menu li { margin: 0; }
+.tag-select-menu li.muted { padding: 6px 10px; }
+.tag-select-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 10px; cursor: pointer; font: inherit; color: inherit; }
+.tag-select-menu button:hover, .tag-select-menu button:focus { background: var(--primary); color: #fff; outline: 0; }

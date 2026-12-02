@@ -135,6 +135,7 @@ function ImageValue({ value, onChange, multiple, accept }) {
           </div>
         ))}
       </div>
+      {!multiple && !ids.length && <span className="muted" style={{ marginRight: 8 }}>{accept === 'file' ? 'No file selected' : 'No image selected'}</span>}
       {(multiple || !ids.length) && <button type="button" className="button button-small mt" onClick={() => setOpen(true)}>{multiple ? 'Add to gallery' : accept === 'file' ? 'Add File' : 'Add Image'}</button>}
       {open && <MediaPicker multiple={!!multiple} onClose={() => setOpen(false)} onSelect={(sel) => {
         const list = Array.isArray(sel) ? sel : [sel];
@@ -146,10 +147,53 @@ function ImageValue({ value, onChange, multiple, accept }) {
   );
 }
 
-function SelectFromOptions({ options, value, onChange, multiple, allowNull = true, placeholder = '- Select -' }) {
+const normId = (v) => (typeof v === 'object' && v ? v.term_id || v.ID || v.id : v);
+
+// Multi-select like ACF's select2: picked items as removable tags, type to search the rest
+function TagSelect({ options, value, onChange, placeholder = 'Select' }) {
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const vals = (Array.isArray(value) ? value : value ? [value] : []).map(normId);
+  const picked = new Set(vals.map(String));
+  const byId = new Map(options.map((o) => [String(o.id), o]));
+  const q = search.trim().toLowerCase();
+  const matches = options.filter((o) => !picked.has(String(o.id)) && (!q || o.label.toLowerCase().includes(q)));
+  const labelOf = (id) => (byId.has(String(id)) ? byId.get(String(id)).label.replace(/^(- )+/, '') : `#${id} (missing)`);
+  const add = (id) => { onChange([...vals, id]); setSearch(''); };
+  const remove = (id) => onChange(vals.filter((x) => String(x) !== String(id)));
+  return (
+    <div className="tag-select" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <div className="tag-select-box" onClick={(e) => { const i = e.currentTarget.querySelector('input'); if (i) i.focus(); }}>
+        {vals.map((id) => (
+          <span key={id} className="tag-select-tag">
+            <button type="button" aria-label={`Remove ${labelOf(id)}`} onClick={(e) => { e.stopPropagation(); remove(id); }}>×</button>
+            {labelOf(id)}
+          </span>
+        ))}
+        <input type="text" value={search} placeholder={vals.length ? '' : placeholder} aria-label="Search"
+          onFocus={() => setOpen(true)} onChange={(e) => { setSearch(e.target.value); setOpen(true); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); if (matches[0]) add(matches[0].id); }
+            else if (e.key === 'Backspace' && !search && vals.length) remove(vals[vals.length - 1]);
+            else if (e.key === 'Escape') setOpen(false);
+          }} />
+      </div>
+      {open && (
+        <ul className="tag-select-menu" role="listbox">
+          {matches.slice(0, 100).map((o) => <li key={o.id}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(o.id)}>{o.label}</button></li>)}
+          {!matches.length && <li className="muted">{q ? 'No matches found' : 'Nothing left to choose'}</li>}
+          {matches.length > 100 && <li className="muted">Type to narrow down {matches.length} choices…</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SelectFromOptions({ options, value, onChange, multiple, tags, allowNull = true, placeholder = '- Select -' }) {
   const [search, setSearch] = useState('');
   if (!options) return <span className="muted">Loading…</span>;
-  const norm = (v) => (typeof v === 'object' && v ? v.term_id || v.ID || v.id : v);
+  if (multiple && tags) return <TagSelect options={options} value={value} onChange={onChange} />;
+  const norm = normId;
   if (multiple) {
     const vals = (Array.isArray(value) ? value : []).map(norm);
     const shown = search ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase())) : options;
@@ -193,10 +237,10 @@ export function Field({ field: f, value, onChange, registry, siblings, values, c
     case 'date_picker': input = <input type="date" value={toInputDate(value)} onChange={(e) => onChange(e.target.value ? e.target.value.replace(/-/g, '') : '')} />; break;
     case 'date_time_picker': input = <input type="datetime-local" value={String(value || '').replace(' ', 'T').slice(0, 16)} onChange={(e) => onChange(e.target.value ? `${e.target.value.replace('T', ' ')}:00` : '')} />; break;
     case 'time_picker': input = <input type="time" value={String(value || '').slice(0, 5)} onChange={(e) => onChange(e.target.value ? `${e.target.value}:00` : '')} />; break;
-    case 'true_false': input = <label className="inline"><input type="checkbox" checked={!!value && value !== '0'} onChange={(e) => onChange(e.target.checked)} /> {f.message || f.label}</label>; break;
+    case 'true_false': input = <label className="inline"><input type="checkbox" checked={!!value && value !== '0'} onChange={(e) => onChange(e.target.checked)} aria-label={f.message ? undefined : f.label} /> {f.message}</label>; break;
     case 'select':
       input = multiple
-        ? <SelectFromOptions multiple options={Object.entries(choices).map(([id, label]) => ({ id, label }))} value={value} onChange={onChange} />
+        ? <SelectFromOptions multiple tags options={Object.entries(choices).map(([id, label]) => ({ id, label }))} value={value} onChange={onChange} />
         : (
           <select value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} style={{ width: '100%' }}>
             {(f.allow_null || !value) && <option value="">- Select -</option>}
@@ -243,7 +287,7 @@ export function Field({ field: f, value, onChange, registry, siblings, values, c
   if (compact) return input;
   return (
     <div className="field acf-field">
-      {f.type !== 'true_false' && <label>{f.label}{f.required ? <span style={{ color: 'var(--danger)' }}> *</span> : null}</label>}
+      <label>{f.label}{f.required ? <span style={{ color: 'var(--danger)' }}> *</span> : null}</label>
       {f.instructions && <p className="description" style={{ marginTop: 0 }}>{f.instructions}</p>}
       {input}
     </div>
@@ -253,14 +297,15 @@ export function Field({ field: f, value, onChange, registry, siblings, values, c
 function TaxonomyInput({ f, value, onChange, registry }) {
   const opts = useOptions(() => termOptions(f.taxonomy, registry), [f.taxonomy]);
   const multiple = ['checkbox', 'multi_select'].includes(f.field_type);
+  const tags = f.field_type === 'multi_select';
   const empty = value === null || value === undefined || value === '';
-  return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} allowNull={f.allow_null !== 0 || empty} placeholder={f.allow_null !== 0 ? '- Select -' : 'Select'} />;
+  return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} tags={tags} allowNull={f.allow_null !== 0 || empty} placeholder={f.allow_null !== 0 ? '- Select -' : 'Select'} />;
 }
 
 function PostInput({ f, value, onChange, registry, multiple }) {
   const types = Array.isArray(f.post_type) ? f.post_type : f.post_type ? [f.post_type] : [];
   const opts = useOptions(() => postOptions(types, registry), [types.join(',')]);
-  return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} />;
+  return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} tags={f.type !== 'relationship'} />;
 }
 
 function UserInput({ value, onChange, multiple }) {
