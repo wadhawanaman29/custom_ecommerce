@@ -290,19 +290,6 @@ router.post('/import/products', can('edit_products'), csvUpload.single('file'), 
   res.status(202).json(jobs.out(job));
 }));
 
-// ── WordPress export file import (WordPress → Tools → Import → WordPress): posts, pages, custom
-// post types, terms, attachments, comments, custom fields ──
-const xmlUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
-router.post('/import/content', can('edit_others_posts'), xmlUpload.single('file'), ah(async (req, res) => {
-  if (!req.file) throw badRequest('no_file', 'Choose a WordPress export (.xml) file to import.');
-  const xml = req.file.buffer.toString('utf8');
-  const flag = (k) => ['1', 'true', 'on', 'yes'].includes(String(req.body[k] || '').toLowerCase());
-  const opts = { updateExisting: flag('update_existing'), sameSite: flag('same_site'), dryRun: flag('dry_run'), userId: req.user.id };
-  const { importWxr } = require('../services/import/wxr');
-  const job = jobs.start('content-import', `${opts.dryRun ? 'Test import' : 'Import'}: ${req.file.originalname}`, (ctx) => importWxr(xml, opts, ctx));
-  res.status(202).json(jobs.out(job));
-}));
-
 // ── Products list helpers: status tab counts (incl. custom statuses like "redirect") + CSV export ──
 router.get('/products/status-counts', can('edit_products'), ah(async (req, res) => {
   const rows = await prisma.product.groupBy({ by: ['status'], where: { type: { not: 'variation' } }, _count: { _all: true } });

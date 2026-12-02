@@ -58,9 +58,7 @@ function List({ info }) {
 
   return (
     <>
-      <PageHeader title={info.label} action={`Add new ${info.singular_label}`} actionTo={`${route}/new`}>
-        <Link className="page-title-action" to="/tools/import-file">Import</Link>
-      </PageHeader>
+      <PageHeader title={info.label} action={`Add new ${info.singular_label}`} actionTo={`${route}/new`} />
       <Notice notice={notice} onClose={closeNotice} />
       <div className="tablenav">
         <ul className="subsubsub">

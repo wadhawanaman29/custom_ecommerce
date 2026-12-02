@@ -29,7 +29,6 @@ import WooSettings from './pages/settings/WooSettings';
 import SiteSettings from './pages/settings/SiteSettings';
 import Reports from './pages/settings/Reports';
 import Import from './pages/tools/Import';
-import ContentImport from './pages/tools/ContentImport';
 import {
   CategoriesReport, CouponsReport, OrdersReport, Overview, ProductsReport, RevenueReport, TaxesReport,
 } from './pages/analytics/Reports';
@@ -122,7 +121,6 @@ export default function App() {
         <Route path="users/:id" element={<UserEdit kind="user" />} />
 
         <Route path="tools/import" element={<Import />} />
-        <Route path="tools/import-file" element={<ContentImport />} />
         <Route path="tools/api-keys" element={<ApiKeys />} />
         <Route path="tools/content-types" element={<ContentTypes />} />
         <Route path="plugins" element={<PluginsOverview />} />

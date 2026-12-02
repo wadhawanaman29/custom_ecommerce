@@ -38,9 +38,7 @@ export default function PostsList({ type }) {
 
   return (
     <>
-      <PageHeader title={isPage ? 'Pages' : 'Posts'} action="Add New" actionTo={`/${base}/new`}>
-        <Link className="page-title-action" to="/tools/import-file">Import</Link>
-      </PageHeader>
+      <PageHeader title={isPage ? 'Pages' : 'Posts'} action="Add New" actionTo={`/${base}/new`} />
       <Notice notice={notice} onClose={closeNotice} />
       <div className="tablenav">
         <StatusLinks value={q.status} onChange={(status) => setQ({ status })} items={STATUSES.filter((s) => s === 'any' || counts[s]).map((s) => ({ value: s, label: s === 'any' ? 'All' : POST_STATUS[s], count: counts[s] }))} />
