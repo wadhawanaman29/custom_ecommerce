@@ -154,7 +154,7 @@ export default function ProductsList() {
     { key: 'tags', label: 'Tags', render: (p) => p.tags.map((t) => decodeHtml(t.name)).join(', ') || dash },
     { key: 'type', label: 'Type', render: (p) => p.type },
     { key: 'featured', label: '★', render: (p) => <button type="button" title="Toggle featured" style={{ border: 0, background: 'none', cursor: 'pointer', fontSize: 16, color: p.featured ? '#dba617' : '#c3c4c7' }} onClick={() => act(() => api.put(wc(`products/${p.id}`), { featured: !p.featured }), 'Featured updated.')}>★</button> },
-    { key: 'date', label: 'Date', sortable: true, render: (p) => <>{p.status === 'publish' ? 'Published' : 'Last Modified'}<br />{date(p.status === 'publish' ? p.date_created : p.date_modified, true)}</> },
+    { key: 'date', label: 'Date', sortable: true, render: (p) => <>{p.status === 'publish' ? 'Published' : 'Last Modified'}<br />{date(p.date_created, true)}</> },
   ];
   const columns = allColumns.filter((c) => c.key === 'thumb' || c.key === 'name' || cols[c.key]);
 

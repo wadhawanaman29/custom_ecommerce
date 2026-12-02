@@ -73,7 +73,7 @@ export default function PostsList({ type }) {
           ...(isPage ? [{ key: 'slug', label: 'Slug', render: (p) => <code>/{p.slug}</code> }] : [
             { key: 'categories', label: 'Categories', render: (p) => p.categories.map(catName).filter(Boolean).join(', ') || '—' },
           ]),
-          { key: 'date', label: 'Date', render: (p) => <>{p.status === 'publish' ? 'Published' : 'Last Modified'}<br />{date(p.status === 'publish' ? p.date : p.modified, true)}</> },
+          { key: 'date', label: 'Date', render: (p) => <>{p.status === 'publish' ? 'Published' : 'Last Modified'}<br />{date(p.date, true)}</> },
         ]} />
     </>
   );

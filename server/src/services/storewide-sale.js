@@ -14,10 +14,10 @@ const BATCH = 500;
 async function settings() {
   const o = await options.getOptions([
     'storewide_sale_discount_type', 'storewide_sale_amount', 'storewide_sale_scope', 'storewide_sale_categories', 'storewide_sale_exclude_products',
-    'storewide_sale_skip_on_sale', 'storewide_sale_start', 'storewide_sale_end', 'storewide_sale_rounding', 'gmt_offset',
+    'storewide_sale_skip_on_sale', 'storewide_sale_start', 'storewide_sale_end', 'storewide_sale_rounding', 'gmt_offset', 'timezone_string',
   ]);
   const ids = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => parseInt(x, 10)).filter(Boolean);
-  const gmt = parseFloat(o.gmt_offset) || 0;
+  const gmt = options.siteOffsetHours(o);
   return {
     type: o.storewide_sale_discount_type === 'fixed' ? 'fixed' : 'percent',
     amount: Number(o.storewide_sale_amount) || 0,

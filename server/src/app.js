@@ -134,7 +134,7 @@ app.get(['/wp-json', '/wp-json/'], async (req, res, next) => {
       description: o.blogdescription,
       url: config.frontendUrl,
       home: config.frontendUrl,
-      gmt_offset: String(o.gmt_offset),
+      gmt_offset: String(options.siteOffsetHours(o)),
       timezone_string: o.timezone_string,
       namespaces: ['wp/v2', 'wc/v3', 'wc/v2', 'jwt-auth/v1', 'menus/v1', 'custom/v1', 'frontend-api/v1'],
       authentication: { 'application-passwords': {}, jwt: { endpoint: `${config.siteUrl}/wp-json/jwt-auth/v1/token` } },

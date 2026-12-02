@@ -29,7 +29,9 @@ export default function ContentList() {
 function List({ info }) {
   const base = info.rest_base;
   const route = `/content/${info.name}`;
-  const [q, setQ] = useQueryState({ page: '1', status: 'any', search: '', orderby: 'date', order: 'desc', term: '' });
+  // WordPress lists hierarchical types by menu order then title, others newest first
+  const defaultSort = info.hierarchical ? { orderby: 'menu_order', order: 'asc' } : { orderby: 'date', order: 'desc' };
+  const [q, setQ] = useQueryState({ page: '1', status: 'any', search: '', ...defaultSort, term: '' });
   const [notice, showNotice, closeNotice] = useNotice();
   const [counts, setCounts] = useState({});
   const [terms, setTerms] = useState({});
@@ -63,7 +65,7 @@ function List({ info }) {
       <div className="tablenav">
         <ul className="subsubsub">
           {STATUSES.filter((s) => s === 'any' || counts[s]).map((s) => (
-            <li key={s}><a href="#" className={q.status === s && !sortByOrder ? 'current' : ''} onClick={(e) => { e.preventDefault(); setQ({ status: s, orderby: 'date', order: 'desc' }); }}>
+            <li key={s}><a href="#" className={q.status === s ? 'current' : ''} onClick={(e) => { e.preventDefault(); setQ({ status: s, ...defaultSort }); }}>
               {s === 'any' ? 'All' : s === 'draft' ? 'Drafts' : s === 'publish' ? 'Published' : POST_STATUS[s]}<span className="muted"> ({counts[s] ?? '…'})</span></a></li>
           ))}
           <li><a href="#" className={sortByOrder ? 'current' : ''} onClick={(e) => { e.preventDefault(); setQ({ orderby: 'menu_order', order: 'asc' }); }}>Sort by Order</a></li>
@@ -104,7 +106,7 @@ function List({ info }) {
             render: (p) => ((p[t.rest_base || t.name] || []).map((id) => <a key={id} href="#" onClick={(e) => { e.preventDefault(); if (t === tax) setQ({ term: String(id) }); }} style={{ marginRight: 6 }}>{termName(t.name, id)}</a>)),
           })),
           { key: 'menu_order', label: 'Order', sortable: true, render: (p) => p.menu_order },
-          { key: 'date', label: 'Date', sortable: true, render: (p) => <>{p.status === 'publish' ? 'Published' : 'Last Modified'}<br />{wpDateTime(p.status === 'publish' ? p.date : p.modified)}</> },
+          { key: 'date', label: 'Date', sortable: true, render: (p) => <>{p.status === 'publish' ? 'Published' : 'Last Modified'}<br />{wpDateTime(p.date)}</> },
         ]} />
       <div className="tablenav"><span /><Pagination page={q.page} total={total} totalPages={totalPages} onPage={(page) => setQ({ page: String(page) })} /></div>
     </>

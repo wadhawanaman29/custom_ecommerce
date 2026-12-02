@@ -6,14 +6,14 @@ const prisma = require('../db');
 const options = require('../lib/options');
 
 async function settings() {
-  const o = await options.getOptions(['ordernumbers_enabled', 'ordernumbers_format', 'ordernumbers_counter_digits', 'ordernumbers_counter_start', 'ordernumbers_reset', 'gmt_offset']);
+  const o = await options.getOptions(['ordernumbers_enabled', 'ordernumbers_format', 'ordernumbers_counter_digits', 'ordernumbers_counter_start', 'ordernumbers_reset', 'gmt_offset', 'timezone_string']);
   return {
     enabled: o.ordernumbers_enabled === 'yes',
     format: String(o.ordernumbers_format || '{counter}'),
     digits: Math.max(0, Math.min(12, parseInt(o.ordernumbers_counter_digits, 10) || 0)),
     start: Math.max(0, parseInt(o.ordernumbers_counter_start, 10) || 1),
     reset: o.ordernumbers_reset || 'never',
-    gmtOffset: parseFloat(o.gmt_offset) || 0,
+    gmtOffset: options.siteOffsetHours(o),
   };
 }
 

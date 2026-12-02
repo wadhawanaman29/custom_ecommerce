@@ -40,6 +40,21 @@ async function setOption(name, value) {
 
 function invalidate() { cache = null; }
 
+// Hours from UTC for the site. Like WordPress (wp_timezone_override_offset), a named timezone_string
+// wins over gmt_offset, which WordPress leaves empty when a city is chosen.
+function siteOffsetHours(o, at = new Date()) {
+  const tz = String(o.timezone_string || '').trim();
+  if (tz && !/^UTC$/i.test(tz)) {
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(at).map((x) => [x.type, x.value]));
+      const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+      return Math.round((asUtc - Math.floor(at.getTime() / 1000) * 1000) / 900000) / 4;
+    } catch { /* unknown zone: fall back to gmt_offset */ }
+  }
+  return parseFloat(o.gmt_offset) || 0;
+}
+
 // Store-wide values used by serializers and order calculations.
 async function store() {
   const o = await getOptions([
@@ -48,7 +63,7 @@ async function store() {
     'woocommerce_store_postcode', 'woocommerce_store_city', 'woocommerce_shipping_tax_class',
     'woocommerce_tax_round_at_subtotal', 'woocommerce_manage_stock', 'woocommerce_enable_coupons',
     'woocommerce_calc_discounts_sequentially', 'woocommerce_notify_no_stock_amount',
-    'woocommerce_hide_out_of_stock_items', 'gmt_offset', 'blogname',
+    'woocommerce_hide_out_of_stock_items', 'gmt_offset', 'timezone_string', 'blogname',
     'woocommerce_currency_pos', 'woocommerce_price_thousand_sep', 'woocommerce_price_decimal_sep',
   ]);
   const [country, state = ''] = String(o.woocommerce_default_country || '').split(':');
@@ -65,7 +80,7 @@ async function store() {
     sequentialDiscounts: o.woocommerce_calc_discounts_sequentially === 'yes',
     noStockAmount: parseInt(o.woocommerce_notify_no_stock_amount, 10) || 0,
     hideOutOfStock: o.woocommerce_hide_out_of_stock_items === 'yes',
-    gmtOffset: parseFloat(o.gmt_offset) || 0,
+    gmtOffset: siteOffsetHours(o),
     base: { country, state, postcode: o.woocommerce_store_postcode || '', city: o.woocommerce_store_city || '' },
     siteName: o.blogname,
     currencyPos: o.woocommerce_currency_pos || 'left',
@@ -74,4 +89,4 @@ async function store() {
   };
 }
 
-module.exports = { getOption, getOptions, setOption, invalidate, store };
+module.exports = { getOption, getOptions, setOption, invalidate, store, siteOffsetHours };

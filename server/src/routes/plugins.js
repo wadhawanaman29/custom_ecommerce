@@ -250,7 +250,7 @@ router.get('/export/orders', manage, ah(async (req, res) => {
   const defs = mode === 'items' ? ITEM_COLUMNS : ORDER_COLUMNS;
   const cols = (q.columns ? String(q.columns).split(',') : Object.keys(defs)).filter((c) => defs[c]);
   if (!cols.length) throw badRequest('no_columns', 'Choose at least one column.');
-  const gmt = parseFloat(await options.getOption('gmt_offset')) || 0;
+  const gmt = options.siteOffsetHours(await options.getOptions(['gmt_offset', 'timezone_string']));
   const where = { status: { notIn: ['trash', 'checkout-draft'] } };
   if (q.status) where.status = { in: String(q.status).split(',') };
   const range = {};
