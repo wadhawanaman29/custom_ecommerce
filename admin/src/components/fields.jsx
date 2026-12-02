@@ -91,9 +91,20 @@ export function isVisible(field, siblings, values) {
 
 // ───────── Defaults ─────────
 export function emptyValue(f) {
-  if (f.default_value !== undefined && f.default_value !== '' && f.default_value !== null && !['repeater', 'group', 'flexible_content'].includes(f.type)) {
+  // ACF stores a select's default as a list: [] = none, ['x'] = 'x' for a single select
+  if (Array.isArray(f.default_value) && f.type === 'select' && !(f.multiple === 1 || f.multiple === true || f.multiple === '1')) {
+    if (f.default_value.length) return f.default_value[0];
+  } else if (Array.isArray(f.default_value) && !f.default_value.length) {
+    // no default
+  } else if (f.default_value !== undefined && f.default_value !== '' && f.default_value !== null && (f.default_value !== false || f.type === 'true_false') && !['repeater', 'group', 'flexible_content'].includes(f.type)) {
     if (f.type === 'true_false') return f.default_value === 1 || f.default_value === '1' || f.default_value === true;
     return f.default_value;
+  }
+  const allowNull = f.allow_null === 1 || f.allow_null === true || f.allow_null === '1';
+  const multi = f.multiple === 1 || f.multiple === true || f.multiple === '1';
+  if ((f.type === 'radio' || f.type === 'button_group' || (f.type === 'select' && !multi)) && !allowNull) {
+    const first = Array.isArray(f.choices) ? f.choices[0] : Object.keys(f.choices || {})[0];
+    if (first !== undefined) return first;
   }
   switch (f.type) {
     case 'group': return Object.fromEntries((f.sub_fields || []).map((s) => [s.name, emptyValue(s)]));
@@ -242,7 +253,8 @@ export function Field({ field: f, value, onChange, registry, siblings, values, c
 function TaxonomyInput({ f, value, onChange, registry }) {
   const opts = useOptions(() => termOptions(f.taxonomy, registry), [f.taxonomy]);
   const multiple = ['checkbox', 'multi_select'].includes(f.field_type);
-  return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} allowNull={f.allow_null !== 0} />;
+  const empty = value === null || value === undefined || value === '';
+  return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} allowNull={f.allow_null !== 0 || empty} placeholder={f.allow_null !== 0 ? '- Select -' : 'Select'} />;
 }
 
 function PostInput({ f, value, onChange, registry, multiple }) {
@@ -318,9 +330,20 @@ function Flexible({ f, value, onChange, registry }) {
   );
 }
 
+// Values with every missing field filled with its default, the way ACF shows (and saves) a new post
+export function withDefaults(fields, values) {
+  const v = { ...(values || {}) };
+  for (const f of fields || []) {
+    if (!f.name || ['tab', 'message', 'accordion'].includes(f.type)) continue;
+    if (v[f.name] === undefined) v[f.name] = emptyValue(f);
+    else if (f.type === 'group' && v[f.name] && typeof v[f.name] === 'object') v[f.name] = withDefaults(f.sub_fields, v[f.name]);
+  }
+  return v;
+}
+
 // A list of sibling fields bound to one object value
 export function FieldList({ fields, values, onChange, registry, boxed }) {
-  const v = values || {};
+  const v = withDefaults(fields, values);
   const body = fields.map((f) => (
     <Field key={f.key || f.name} field={f} value={v[f.name] !== undefined ? v[f.name] : emptyValue(f)} registry={registry} siblings={fields} values={v}
       onChange={(nv) => onChange({ ...v, [f.name]: nv })} />
@@ -338,16 +361,34 @@ export function FieldGroups({ groups, values, onChange, registry }) {
   ));
 }
 
-// Client-side version of the server's ACF location matcher
+// Client-side version of the server's ACF location matcher (server/src/lib/content-types.js)
+// ACF location rule against the screen being edited. ctx: { post_type, id, status, terms: ['tax:slug'],
+// page_template, taxonomy, user_form }. A rule about another kind of screen (or an unknown rule) never matches.
+function locationRule(r, ctx) {
+  const post = !!ctx.post_type;
+  let actual;
+  switch (r.param) {
+    case 'post_type': actual = ctx.post_type; break;
+    case 'post': case 'page': if (!post) return false; actual = ctx.id === undefined || ctx.id === null ? '' : String(ctx.id); break;
+    case 'post_status': if (!post) return false; actual = ctx.status || 'draft'; break;
+    case 'page_template': case 'post_template': if (!post) return false; actual = ctx.page_template || 'default'; break;
+    case 'post_taxonomy': case 'post_category': {
+      if (!post) return false;
+      const has = (ctx.terms || []).includes(r.value);
+      return r.operator === '!=' ? !has : has;
+    }
+    case 'taxonomy': actual = ctx.taxonomy; break;
+    case 'user_form': case 'user_role': actual = ctx[r.param]; break;
+    case 'current_user': case 'current_user_role': return true; // the dashboard is only used by logged-in staff
+    default: return false;
+  }
+  if (!actual) return false;
+  if (r.value === 'all') return r.operator !== '!=';
+  return r.operator === '!=' ? String(actual) !== String(r.value) : String(actual) === String(r.value);
+}
+
 export function groupsFor(registry, ctx) {
   if (!registry) return [];
-  return (registry.field_groups || []).filter((g) => g.active !== false && (g.location || []).some((and) => (and || []).every((r) => {
-    let actual;
-    if (r.param === 'post_type') actual = ctx.post_type;
-    else if (r.param === 'taxonomy') actual = ctx.taxonomy;
-    else if (r.param === 'post_taxonomy') { const has = (ctx.terms || []).includes(r.value); return r.operator === '!=' ? !has : has; } else if (r.param === 'page_template') actual = ctx.page_template || 'default';
-    else if (r.param === 'options_page') return false;
-    else return true;
-    return r.operator === '!=' ? actual !== r.value : actual === r.value || (r.value === 'all' && !!actual);
-  }))).sort((a, b) => (a.menu_order || 0) - (b.menu_order || 0));
+  return (registry.field_groups || []).filter((g) => g.active !== false && (g.location || []).some((and) => Array.isArray(and) && and.length > 0 && and.every((r) => locationRule(r, ctx))))
+    .sort((a, b) => (a.menu_order || 0) - (b.menu_order || 0));
 }

@@ -124,7 +124,9 @@ export default function ProductEdit() {
   const variationAttrs = useMemo(() => (p ? p.attributes.filter((a) => a.variation) : []), [p]);
   // ACF "post_taxonomy" rules use "taxonomy:slug"
   const termKeys = p ? p.categories.map((c) => `product_cat:${c.slug || (cats.find((x) => x.id === c.id) || {}).slug}`).join(',') : '';
-  const groups = useMemo(() => groupsFor(registry, { post_type: 'product', terms: termKeys ? termKeys.split(',') : [] }), [registry, termKeys]);
+  const pid = p ? p.id : null;
+  const pstatus = p ? p.status : null;
+  const groups = useMemo(() => groupsFor(registry, { post_type: 'product', id: pid, status: pstatus, terms: termKeys ? termKeys.split(',') : [] }), [registry, termKeys, pid, pstatus]);
 
   if (!p) return <><Notice notice={notice} onClose={closeNotice} /><Loading /></>;
 

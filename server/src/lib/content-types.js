@@ -235,21 +235,35 @@ async function saveRegistry(reg) {
   return next;
 }
 
-// Does an ACF location rule set match? ctx: { post_type, taxonomy, terms: ['tax:slug'], page_template }
-function locationMatches(location, ctx) {
-  if (!Array.isArray(location) || !location.length) return false;
-  return location.some((andRules) => (andRules || []).every((r) => {
-    let actual;
-    if (r.param === 'post_type') actual = ctx.post_type;
-    else if (r.param === 'taxonomy') actual = ctx.taxonomy;
-    else if (r.param === 'post_taxonomy') {
+// ACF location rule against the screen being edited. ctx: { post_type, id, status, terms: ['tax:slug'],
+// page_template, taxonomy, user_form }. A rule about another kind of screen (or an unknown rule) never matches.
+function ruleMatches(r, ctx) {
+  const post = !!ctx.post_type;
+  let actual;
+  switch (r.param) {
+    case 'post_type': actual = ctx.post_type; break;
+    case 'post': case 'page': if (!post) return false; actual = ctx.id === undefined || ctx.id === null ? '' : String(ctx.id); break;
+    case 'post_status': if (!post) return false; actual = ctx.status || 'draft'; break;
+    case 'page_template': case 'post_template': if (!post) return false; actual = ctx.page_template || 'default'; break;
+    case 'post_taxonomy': case 'post_category': {
+      if (!post) return false;
       const has = (ctx.terms || []).includes(r.value);
       return r.operator === '!=' ? !has : has;
-    } else if (r.param === 'page_template') actual = ctx.page_template || 'default';
-    else if (r.param === 'options_page') return false;
-    else return true; // unknown rule types don't block
-    return r.operator === '!=' ? actual !== r.value : actual === r.value || (r.value === 'all' && !!actual);
-  }));
+    }
+    case 'taxonomy': actual = ctx.taxonomy; break;
+    case 'user_form': case 'user_role': actual = ctx[r.param]; break;
+    case 'current_user': case 'current_user_role': return true; // the dashboard is only used by logged-in staff
+    default: return false;
+  }
+  if (!actual) return false;
+  if (r.value === 'all') return r.operator !== '!=';
+  return r.operator === '!=' ? String(actual) !== String(r.value) : String(actual) === String(r.value);
+}
+
+// Does an ACF location rule set match? (OR of AND groups)
+function locationMatches(location, ctx) {
+  if (!Array.isArray(location) || !location.length) return false;
+  return location.some((andRules) => Array.isArray(andRules) && andRules.length > 0 && andRules.every((r) => ruleMatches(r, ctx)));
 }
 
 async function groupsFor(ctx) {

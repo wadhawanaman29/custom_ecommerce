@@ -6,7 +6,7 @@ import { decodeHtml, fromLocalInput, toLocalInput } from '../../format';
 import { typeInfo, useContentTypes } from '../../contentTypes';
 import Editor from '../../components/Editor';
 import { ImageField } from '../../components/media';
-import { FieldGroups, groupsFor } from '../../components/fields';
+import { FieldGroups, groupsFor, withDefaults } from '../../components/fields';
 import {
   Loading, Notice, PageHeader, Postbox, TermChecklist, confirmDelete,
 } from '../../components/ui';
@@ -66,7 +66,8 @@ function EditForm({ info, registry }) {
     const term = (termsByTax[t.name] || []).find((x) => x.id === tid);
     return term ? `${t.name}:${term.slug}` : null;
   }).filter(Boolean)), [selected, termsByTax, info.taxonomies]);
-  const groups = useMemo(() => groupsFor(registry, { post_type: info.name, terms: termKeys }), [registry, info.name, termKeys]);
+  const status = p ? p.status : null;
+  const groups = useMemo(() => groupsFor(registry, { post_type: info.name, id: id || null, status, terms: termKeys }), [registry, info.name, termKeys, id, status]);
 
   if (!p) return <><Notice notice={notice} onClose={closeNotice} /><Loading /></>;
   const set = (patch) => setP((x) => ({ ...x, ...patch }));
@@ -76,10 +77,12 @@ function EditForm({ info, registry }) {
     setSaving(true);
     try {
       // Only send values of fields that belong to the visible groups (others are kept on the server)
-      const names = new Set(groups.flatMap((g) => (g.fields || []).map((f) => f.name)));
+      const fields = groups.flatMap((g) => g.fields || []);
+      const names = new Set(fields.map((f) => f.name));
+      const filled = withDefaults(fields, acf);
       const body = {
         title: p.title, slug: p.slug || undefined, status: statusOverride || p.status, menu_order: Number(p.menu_order) || 0,
-        acf: Object.fromEntries(Object.entries(acf).filter(([k]) => names.has(k))),
+        acf: Object.fromEntries(Object.entries(filled).filter(([k]) => names.has(k))),
         ...(supports('editor') ? { content: p.content } : {}),
         ...(supports('excerpt') ? { excerpt: p.excerpt } : {}),
         ...(supports('thumbnail') ? { featured_media: featured ? featured.id : 0 } : {}),
