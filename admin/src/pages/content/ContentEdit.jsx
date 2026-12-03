@@ -34,6 +34,7 @@ function EditForm({ info, registry }) {
   const [selected, setSelected] = useState({});
   const [featured, setFeatured] = useState(null);
   const [parents, setParents] = useState([]);
+  const [authors, setAuthors] = useState([]);
   const [newTerm, setNewTerm] = useState({});
   const [notice, showNotice, closeNotice] = useNotice();
   const [saving, setSaving] = useState(false);
@@ -41,18 +42,20 @@ function EditForm({ info, registry }) {
   useEffect(() => {
     Promise.all(info.taxonomies.map(async (t) => [t.name, await fetchAll(wp(t.rest_base || t.name)).catch(() => [])])).then((l) => setTermsByTax(Object.fromEntries(l)));
     if (info.hierarchical) fetchAll(wp(base), { status: 'publish,draft,private', _fields: 'id,title' }).then(setParents).catch(() => {});
+    // Author box (WordPress lists users who can write posts)
+    if ((info.supports || []).includes('author')) fetchAll(wp('users'), { roles: 'administrator,editor,author,contributor,shop_manager', context: 'edit', _fields: 'id,name,username' }).then(setAuthors).catch(() => {});
   }, [base]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isNew) {
-      setP({ title: '', slug: '', content: '', excerpt: '', status: 'draft', date: '', menu_order: 0, parent: 0 });
+      setP({ title: '', slug: '', content: '', excerpt: '', status: 'draft', date: '', menu_order: 0, parent: 0, author: 0 });
       setAcf({}); setSelected({}); setFeatured(null);
       return;
     }
     api.get(wp(`${base}/${id}`), { context: 'edit' }).then((x) => {
       setP({
         title: x.title.raw ?? decodeHtml(x.title.rendered), slug: x.slug, content: x.content.raw ?? x.content.rendered, excerpt: x.excerpt.raw ?? '',
-        status: x.status, date: x.date, menu_order: x.menu_order || 0, parent: x.parent || 0, link: x.link, modified: x.modified,
+        status: x.status, date: x.date, menu_order: x.menu_order || 0, parent: x.parent || 0, author: x.author || 0, link: x.link, modified: x.modified,
       });
       setAcf(x.acf && typeof x.acf === 'object' ? x.acf : {});
       setSelected(Object.fromEntries(info.taxonomies.map((t) => [t.name, x[t.rest_base || t.name] || []])));
@@ -87,6 +90,7 @@ function EditForm({ info, registry }) {
         ...(supports('excerpt') ? { excerpt: p.excerpt } : {}),
         ...(supports('thumbnail') ? { featured_media: featured ? featured.id : 0 } : {}),
         ...(info.hierarchical ? { parent: p.parent } : {}),
+        ...(supports('author') && p.author ? { author: p.author } : {}),
         ...(p.date ? { date: p.date } : {}),
         ...Object.fromEntries(info.taxonomies.map((t) => [t.rest_base || t.name, selected[t.name] || []])),
       };
@@ -155,10 +159,29 @@ function EditForm({ info, registry }) {
               <div className="field"><label>Order</label><input type="number" value={p.menu_order} onChange={(e) => set({ menu_order: e.target.value })} /></div>
             </Postbox>
           )}
+          {supports('author') && <AuthorBox value={p.author} authors={authors} onChange={(author) => set({ author })} />}
           {supports('thumbnail') && <Postbox title="Featured image"><ImageField value={featured} onChange={setFeatured} label="Set featured image" /></Postbox>}
           {!isNew && <p><button type="button" className="button-link-delete" onClick={() => confirmDelete('this permanently') && api.del(wp(`${base}/${id}`), { force: true }).then(() => navigate(route))}>Delete permanently</button></p>}
         </div>
       </div>
     </>
+  );
+}
+
+// Author meta box: the post's author, defaulting to whoever creates it
+function AuthorBox({ value, authors, onChange }) {
+  const [extra, setExtra] = useState(null);
+  const known = authors.some((u) => u.id === value);
+  useEffect(() => {
+    if (value && authors.length && !known) api.get(wp(`users/${value}`), { context: 'edit', _fields: 'id,name,username' }).then(setExtra).catch(() => setExtra({ id: value, name: `User #${value}` }));
+  }, [value, authors.length, known]);
+  const list = extra && !known ? [extra, ...authors] : authors;
+  return (
+    <Postbox title="Author">
+      <select value={value || ''} onChange={(e) => onChange(Number(e.target.value) || 0)} aria-label="Author" style={{ width: '100%' }}>
+        {!value && <option value="">(you)</option>}
+        {list.map((u) => <option key={u.id} value={u.id}>{decodeHtml(u.name)}{u.username ? ` (${u.username})` : ''}</option>)}
+      </select>
+    </Postbox>
   );
 }
