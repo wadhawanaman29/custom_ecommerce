@@ -117,10 +117,13 @@ app.use('/wp-json/custom/v1', site.custom);
 
 // Dashboard (React build from ../admin) at /wp-admin, with SPA fallback
 const adminDist = require('path').resolve(__dirname, '..', '..', 'admin', 'dist');
+// Built files have content hashes in their names, so browsers may keep them for a year
+app.use('/wp-admin/assets', express.static(require('path').join(adminDist, 'assets'), { maxAge: '365d', immutable: true, fallthrough: false }));
 app.use('/wp-admin', express.static(adminDist, { index: false, maxAge: '1h' }));
 app.get(['/wp-admin', '/wp-admin/*'], (req, res, next) => {
   const index = require('path').join(adminDist, 'index.html');
   if (!require('fs').existsSync(index)) return res.status(404).send('Dashboard not built. Run: cd admin && npm install && npm run build');
+  res.set('Cache-Control', 'no-cache'); // always pick up a new build
   res.sendFile(index);
 });
 app.get('/', (req, res) => res.redirect('/wp-admin/'));

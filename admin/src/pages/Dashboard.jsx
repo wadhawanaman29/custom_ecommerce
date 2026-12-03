@@ -13,12 +13,12 @@ function SalesChart({ series }) {
       {series.map((s, i) => {
         const h = (s.sales / max) * 46;
         return (
-          <rect key={s.date} x={i * w + w * 0.15} y={48 - h} width={w * 0.7} height={Math.max(h, s.sales ? 0.5 : 0.15)} fill={s.sales ? '#2271b1' : '#dcdcde'}>
+          <rect key={s.date} x={i * w + w * 0.15} y={48 - h} width={w * 0.7} height={Math.max(h, s.sales ? 0.5 : 0.15)} fill={s.sales ? '#4f46e5' : '#e2e8f0'}>
             <title>{`${s.date}: ${price(s.sales)} (${s.orders} orders)`}</title>
           </rect>
         );
       })}
-      <line x1="0" y1="48" x2="100" y2="48" stroke="#c3c4c7" strokeWidth="0.2" />
+      <line x1="0" y1="48" x2="100" y2="48" stroke="#cbd5e1" strokeWidth="0.2" />
     </svg>
   );
 }

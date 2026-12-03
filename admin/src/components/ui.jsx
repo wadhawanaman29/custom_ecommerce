@@ -18,8 +18,8 @@ export function PageHeader({ title, action, actionTo, onAction, children }) {
   return (
     <div className="page-header">
       <h1>{title}</h1>
-      {actionTo && <Link className="page-title-action" to={actionTo}>{action}</Link>}
-      {onAction && <button type="button" className="page-title-action" onClick={onAction}>{action}</button>}
+      {actionTo && <Link className="page-title-action is-primary" to={actionTo}>{action}</Link>}
+      {onAction && <button type="button" className="page-title-action is-primary" onClick={onAction}>{action}</button>}
       {children}
     </div>
   );

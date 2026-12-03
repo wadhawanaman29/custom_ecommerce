@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { api, custom } from './api';
 import { useAuth } from './auth';
@@ -6,40 +6,49 @@ import { setCurrency } from './format';
 import Layout from './components/Layout';
 import { Loading } from './components/ui';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import ProductsList from './pages/products/ProductsList';
-import ProductEdit from './pages/products/ProductEdit';
-import Attributes from './pages/products/Attributes';
-import AttributeTerms from './pages/products/AttributeTerms';
-import Reviews from './pages/products/Reviews';
-import ProductImport from './pages/products/ProductImport';
-import TermsPage from './pages/TermsPage';
-import OrdersList from './pages/orders/OrdersList';
-import OrderEdit from './pages/orders/OrderEdit';
-import CustomersList from './pages/customers/CustomersList';
-import UserEdit from './pages/customers/UserEdit';
-import CouponsList from './pages/coupons/CouponsList';
-import CouponEdit from './pages/coupons/CouponEdit';
-import PostsList from './pages/content/PostsList';
-import PostEdit from './pages/content/PostEdit';
-import MediaLibrary from './pages/content/MediaLibrary';
-import Comments from './pages/content/Comments';
-import Menus from './pages/content/Menus';
-import WooSettings from './pages/settings/WooSettings';
-import SiteSettings from './pages/settings/SiteSettings';
-import Reports from './pages/settings/Reports';
-import Import from './pages/tools/Import';
-import {
-  CategoriesReport, CouponsReport, OrdersReport, Overview, ProductsReport, RevenueReport, TaxesReport,
-} from './pages/analytics/Reports';
-import Stock from './pages/analytics/Stock';
-import AnalyticsSettings from './pages/analytics/AnalyticsSettings';
-import ContentList from './pages/content/ContentList';
-import ContentEdit from './pages/content/ContentEdit';
-import ContentTypes from './pages/tools/ContentTypes';
-import {
-  AutoSku, EmailLog, OrderExport, OrderNumbers, PluginsOverview, Smtp, StockNotify, StorewideSale,
-} from './pages/plugins/PluginPages';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ProductsList = lazy(() => import('./pages/products/ProductsList'));
+const ProductEdit = lazy(() => import('./pages/products/ProductEdit'));
+const Attributes = lazy(() => import('./pages/products/Attributes'));
+const AttributeTerms = lazy(() => import('./pages/products/AttributeTerms'));
+const Reviews = lazy(() => import('./pages/products/Reviews'));
+const ProductImport = lazy(() => import('./pages/products/ProductImport'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const OrdersList = lazy(() => import('./pages/orders/OrdersList'));
+const OrderEdit = lazy(() => import('./pages/orders/OrderEdit'));
+const CustomersList = lazy(() => import('./pages/customers/CustomersList'));
+const UserEdit = lazy(() => import('./pages/customers/UserEdit'));
+const CouponsList = lazy(() => import('./pages/coupons/CouponsList'));
+const CouponEdit = lazy(() => import('./pages/coupons/CouponEdit'));
+const PostsList = lazy(() => import('./pages/content/PostsList'));
+const PostEdit = lazy(() => import('./pages/content/PostEdit'));
+const MediaLibrary = lazy(() => import('./pages/content/MediaLibrary'));
+const Comments = lazy(() => import('./pages/content/Comments'));
+const Menus = lazy(() => import('./pages/content/Menus'));
+const WooSettings = lazy(() => import('./pages/settings/WooSettings'));
+const SiteSettings = lazy(() => import('./pages/settings/SiteSettings'));
+const Reports = lazy(() => import('./pages/settings/Reports'));
+const Import = lazy(() => import('./pages/tools/Import'));
+const CategoriesReport = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.CategoriesReport })));
+const CouponsReport = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.CouponsReport })));
+const OrdersReport = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.OrdersReport })));
+const Overview = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.Overview })));
+const ProductsReport = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.ProductsReport })));
+const RevenueReport = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.RevenueReport })));
+const TaxesReport = lazy(() => import('./pages/analytics/Reports').then((m) => ({ default: m.TaxesReport })));
+const Stock = lazy(() => import('./pages/analytics/Stock'));
+const AnalyticsSettings = lazy(() => import('./pages/analytics/AnalyticsSettings'));
+const ContentList = lazy(() => import('./pages/content/ContentList'));
+const ContentEdit = lazy(() => import('./pages/content/ContentEdit'));
+const ContentTypes = lazy(() => import('./pages/tools/ContentTypes'));
+const AutoSku = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.AutoSku })));
+const EmailLog = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.EmailLog })));
+const OrderExport = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.OrderExport })));
+const OrderNumbers = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.OrderNumbers })));
+const PluginsOverview = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.PluginsOverview })));
+const Smtp = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.Smtp })));
+const StockNotify = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.StockNotify })));
+const StorewideSale = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.StorewideSale })));
 import { ContentTypesProvider, useContentTypes } from './contentTypes';
 import { wp } from './api';
 
@@ -52,7 +61,7 @@ function CustomTaxonomyPage() {
   if (!t) return <div className="notice notice-error"><span>Unknown taxonomy.</span></div>;
   return <TermsPage key={t.name} cfg={{ taxonomy: t.name, title: t.label, singular: (t.singular_label || t.label).toLowerCase(), path: wp(t.rest_base || t.name), hierarchical: !!t.hierarchical, wp: true }} />;
 }
-import ApiKeys from './pages/tools/ApiKeys';
+const ApiKeys = lazy(() => import('./pages/tools/ApiKeys'));
 
 export default function App() {
   const { user, ready } = useAuth();

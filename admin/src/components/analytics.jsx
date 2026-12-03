@@ -213,20 +213,20 @@ export function ReportChart({ labels, current, previous, format = 'money', curre
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Report chart">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e0e0e0" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#eef1f6" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           </g>
         ))}
         {type === 'bar' ? labels.map((_, i) => (
           <g key={i}>
-            {previous && <rect x={x(i) - bw} y={y(previous[i])} width={bw} height={H - B - y(previous[i])} fill="#5ec27e" opacity="0.8" />}
-            <rect x={previous ? x(i) : x(i) - bw / 2} y={y(current[i])} width={bw} height={H - B - y(current[i])} fill="#1e4d8f" />
+            {previous && <rect x={x(i) - bw} y={y(previous[i])} width={bw} height={H - B - y(previous[i])} fill="#ec4899" opacity="0.8" />}
+            <rect x={previous ? x(i) : x(i) - bw / 2} y={y(current[i])} width={bw} height={H - B - y(current[i])} fill="#4f46e5" />
           </g>
         )) : (
           <>
-            {previous && <path d={path(previous)} fill="none" stroke="#5ec27e" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-            <path d={path(current)} fill="none" stroke="#1e4d8f" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            {n <= 62 && current.map((v, i) => <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#1e4d8f" />)}
-            {previous && n <= 62 && previous.map((v, i) => <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#5ec27e" />)}
+            {previous && <path className="draw" pathLength="1" d={path(previous)} fill="none" stroke="#ec4899" strokeDasharray="0.012 0.008" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+            <path className="draw" pathLength="1" d={path(current)} fill="none" stroke="#4f46e5" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            {n <= 62 && current.map((v, i) => <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#4f46e5" />)}
+            {previous && n <= 62 && previous.map((v, i) => <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#ec4899" />)}
           </>
         )}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#999" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
@@ -237,8 +237,8 @@ export function ReportChart({ labels, current, previous, format = 'money', curre
       {hover !== null && (
         <div className="chart-tip" style={{ left: `${(x(hover) / W) * 100}%`, transform: x(hover) > W * 0.7 ? 'translateX(-105%)' : 'translateX(8px)' }}>
           <strong>{labels[hover]}</strong>
-          <div><span className="dot" style={{ background: '#1e4d8f' }} /> {currentLabel}: {fmt[format](current[hover])}</div>
-          {previous && <div><span className="dot" style={{ background: '#5ec27e' }} /> {previousLabel}: {fmt[format](previous[hover])}</div>}
+          <div><span className="dot" style={{ background: '#4f46e5' }} /> {currentLabel}: {fmt[format](current[hover])}</div>
+          {previous && <div><span className="dot" style={{ background: '#ec4899' }} /> {previousLabel}: {fmt[format](previous[hover])}</div>}
         </div>
       )}
     </div>
@@ -298,7 +298,7 @@ export function ReportTable({
         <table className="wp-list-table" style={{ border: 0 }}>
           <thead><tr>{columns.map((c) => (
             <th key={c.key} className={`${c.numeric ? 'right' : ''} ${c.sortable === false ? '' : 'sortable'}`} onClick={() => onSort(c)} aria-sort={sort.key === c.key ? (sort.order === 'asc' ? 'ascending' : 'descending') : undefined}
-              style={sort.key === c.key ? { background: '#f0f0f1' } : undefined}>
+              style={sort.key === c.key ? { background: 'var(--primary-soft)' } : undefined}>
               {sort.key === c.key && c.sortable !== false ? (sort.order === 'asc' ? '▴ ' : '▾ ') : ''}{c.label}
             </th>
           ))}</tr></thead>

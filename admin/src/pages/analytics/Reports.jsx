@@ -64,8 +64,8 @@ function ReportFrame({
               <div className="postbox-header">
                 <span className="flex">
                   <span>{metric.label}</span>
-                  <span className="legend"><span className="dot" style={{ background: '#1e4d8f' }} />{ranges.label.replace(/^.*\(/, '').replace(')', '')} <strong>{fmt[metric.format || 'money'](totals[selected])}</strong></span>
-                  <span className="legend"><span className="dot" style={{ background: '#5ec27e' }} />{ranges.compareLabel.replace(/^.*\(/, '').replace(')', '')} <strong>{prevTotals ? fmt[metric.format || 'money'](prevTotals[selected]) : '–'}</strong></span>
+                  <span className="legend"><span className="dot" style={{ background: '#4f46e5' }} />{ranges.label.replace(/^.*\(/, '').replace(')', '')} <strong>{fmt[metric.format || 'money'](totals[selected])}</strong></span>
+                  <span className="legend"><span className="dot" style={{ background: '#ec4899' }} />{ranges.compareLabel.replace(/^.*\(/, '').replace(')', '')} <strong>{prevTotals ? fmt[metric.format || 'money'](prevTotals[selected]) : '–'}</strong></span>
                 </span>
                 <span className="flex">
                   <select value={interval} onChange={(e) => setQ({ interval: e.target.value })} aria-label="Interval">{intervalsFor(ranges.days).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
