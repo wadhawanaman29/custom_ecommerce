@@ -136,6 +136,23 @@ router.post('/import/content/:type', can('edit_others_posts'), ah(async (req, re
   }
 }));
 
+// Same import straight from the old site's database (admins only: it connects to a server you name).
+//   body: { host, port, user, password, database, prefix, update? } — blank password uses WP_DB_PASSWORD from .env
+router.post('/import/content/:type/db', admin, ah(async (req, res) => {
+  const b = req.body || {};
+  const conn = { ...dbOpts(b), password: b.password || process.env.WP_DB_PASSWORD || '' };
+  try {
+    res.json(await require('../services/import/wxr').importFromDb(String(req.params.type), conn, { update: !!b.update, user: req.user }));
+  } catch (e) {
+    throw badRequest('import_failed', e.message);
+  }
+}));
+// Connection defaults for the form (from .env; the password itself is never sent)
+router.get('/import/db-defaults', admin, ah(async (req, res) => {
+  const e = process.env;
+  res.json({ host: e.WP_DB_HOST || 'localhost', port: e.WP_DB_PORT || '3306', user: e.WP_DB_USER || 'root', database: e.WP_DB_NAME || '', prefix: e.WP_DB_PREFIX || 'wp_', has_password: !!e.WP_DB_PASSWORD });
+}));
+
 router.post('/import/test-db', admin, ah(async (req, res) => {
   const o = dbOpts(req.body || {});
   if (!o.database) throw badRequest('missing_database', 'Database name is required.');

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, custom, fetchAll, wp } from '../../api';
+import { useAuth } from '../../auth';
 import { useCollection, useNotice, useQueryState } from '../../hooks';
 import { POST_STATUS, decodeHtml } from '../../format';
 import { typeInfo, useContentTypes } from '../../contentTypes';
@@ -26,18 +27,42 @@ export default function ContentList() {
   return <List key={type} info={info} />;
 }
 
-// Import entries of this type from the old site's XML export (Tools → Export there, choose this post type)
+// Import entries of this type from the old site: straight from its database, or from its XML export
+// (Tools → Export there, choose this post type)
+const DB_KEY = 'ce_content_import_db'; // last connection used (never the password)
 function ImportBox({ info, onDone }) {
+  const { can } = useAuth();
+  const isAdmin = can('*');
+  const [source, setSource] = useState(isAdmin ? 'db' : 'xml');
   const [file, setFile] = useState(null);
+  const [db, setDb] = useState(null);
+  const [hasPassword, setHasPassword] = useState(false);
   const [update, setUpdate] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!isAdmin) return;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DB_KEY)); } catch { /* ignore */ }
+    api.get(custom('admin/import/db-defaults')).then((d) => { setHasPassword(d.has_password); setDb({ ...d, password: '', ...(saved || {}) }); })
+      .catch(() => setDb({ host: 'localhost', port: '3306', user: 'root', database: '', prefix: 'wp_', password: '', ...(saved || {}) }));
+  }, [isAdmin]);
+  const field = (k, label, type = 'text', placeholder = '') => (
+    <div className="field"><label>{label}</label><input type={type} value={db[k] || ''} placeholder={placeholder} autoComplete="off" onChange={(e) => setDb({ ...db, [k]: e.target.value })} /></div>
+  );
+  const ready = source === 'xml' ? !!file : !!(db && db.database);
   const submit = async (e) => {
     e.preventDefault();
-    if (!file) return;
+    if (!ready) return;
     setBusy(true);
     try {
-      const xml = await file.text();
-      const r = await api.post(custom(`admin/import/content/${info.name}`), { xml, update });
+      let r;
+      if (source === 'db') {
+        const { password, ...keep } = db;
+        try { localStorage.setItem(DB_KEY, JSON.stringify({ host: keep.host, port: keep.port, user: keep.user, database: keep.database, prefix: keep.prefix })); } catch { /* ignore */ }
+        r = await api.post(custom(`admin/import/content/${info.name}/db`), { ...keep, password, update });
+      } else {
+        r = await api.post(custom(`admin/import/content/${info.name}`), { xml: await file.text(), update });
+      }
       const parts = [`${r.created} added`, `${r.updated} updated`, `${r.skipped} skipped (already here)`];
       if (r.terms) parts.push(`${r.terms} new categories`);
       const errs = r.errors && r.errors.length ? ` ${r.errors.length} failed: ${r.errors.slice(0, 3).join('; ')}${r.errors.length > 3 ? '…' : ''}` : '';
@@ -52,10 +77,30 @@ function ImportBox({ info, onDone }) {
     <form className="postbox import-box" onSubmit={submit}>
       <div className="postbox-header"><span>Import {info.label}</span></div>
       <div className="inside">
-        <p className="muted">Upload the XML export from the old site (Tools → Export → choose <strong>{info.label}</strong>). Custom fields, categories and featured images are kept; original IDs are kept when they are free.</p>
-        <p><input type="file" accept=".xml,text/xml,application/xml" onChange={(e) => setFile(e.target.files[0] || null)} aria-label="Export file" /></p>
+        {isAdmin && (
+          <p className="flex">
+            <button type="button" className={`button ${source === 'db' ? 'button-primary' : ''}`} aria-pressed={source === 'db'} onClick={() => setSource('db')}>From old site database</button>
+            <button type="button" className={`button ${source === 'xml' ? 'button-primary' : ''}`} aria-pressed={source === 'xml'} onClick={() => setSource('xml')}>From XML file</button>
+          </p>
+        )}
+        <p className="muted">Custom fields, categories and featured images are kept; original IDs are kept when they are free.</p>
+        {source === 'db' ? (!db ? <Loading /> : (
+          <>
+            <p className="muted">Reads every <strong>{info.label}</strong> entry directly from the old site's database — no export needed.</p>
+            <div className="grid-2" style={{ maxWidth: 720 }}>
+              {field('host', 'Host')}{field('port', 'Port')}
+              {field('database', 'Database name')}{field('prefix', 'Table prefix', 'text', 'wp_')}
+              {field('user', 'User')}{field('password', 'Password', 'password', hasPassword ? 'Leave blank to use the saved password' : '')}
+            </div>
+          </>
+        )) : (
+          <>
+            <p className="muted">Upload the XML export from the old site (Tools → Export → choose <strong>{info.label}</strong>).</p>
+            <p><input type="file" accept=".xml,text/xml,application/xml" onChange={(e) => setFile(e.target.files[0] || null)} aria-label="Export file" /></p>
+          </>
+        )}
         <p><label><input type="checkbox" checked={update} onChange={(e) => setUpdate(e.target.checked)} /> Update entries that already exist (same ID or slug) — otherwise they are skipped</label></p>
-        <p><button type="submit" className="button button-primary" disabled={!file || busy}>{busy ? 'Importing…' : 'Import'}</button></p>
+        <p><button type="submit" className="button button-primary" disabled={!ready || busy}>{busy ? 'Importing…' : 'Import'}</button></p>
       </div>
     </form>
   );

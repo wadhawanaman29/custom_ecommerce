@@ -440,6 +440,7 @@ th.sortable:hover { color: var(--primary); }
 .acf-table { box-shadow: none !important; }
 .acf-table td { vertical-align: middle; background: #fff !important; }
 .acf-table th { font-size: 12px; }
+.acf-table td input[type=url], .acf-table td input[type=text] { min-width: 220px; width: 100%; }
 .acf-repeater .right { margin: 10px 0 0; }
 
 /* searchable multi-select with tags */

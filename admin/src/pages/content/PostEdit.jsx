@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, fetchAll, wp } from '../../api';
 import { useNotice } from '../../hooks';
 import { decodeHtml, fromLocalInput, toLocalInput } from '../../format';
+import { useContentTypes } from '../../contentTypes';
 import Editor from '../../components/Editor';
 import { ImageField } from '../../components/media';
+import { FieldGroups, groupsFor, withDefaults } from '../../components/fields';
+import { SeoBox } from '../products/ProductExtras';
+import { AuthorBox } from './ContentEdit';
 import {
   Loading, Notice, PageHeader, Postbox, TagInput, TermChecklist, confirmDelete,
 } from '../../components/ui';
@@ -24,8 +28,11 @@ export default function PostEdit({ type }) {
   const [pages, setPages] = useState([]);
   const [postTags, setPostTags] = useState([]);
   const [newMeta, setNewMeta] = useState({ key: '', value: '' });
+  const [acf, setAcf] = useState({});
+  const [authors, setAuthors] = useState([]);
   const [notice, showNotice, closeNotice] = useNotice();
   const [saving, setSaving] = useState(false);
+  const { registry } = useContentTypes();
 
   useEffect(() => {
     if (isPage) fetchAll(wp('pages'), { status: 'publish,draft,private', _fields: 'id,title,parent' }).then(setPages).catch(() => {});
@@ -33,16 +40,25 @@ export default function PostEdit({ type }) {
       fetchAll(wp('categories')).then(setCats).catch(() => {});
       fetchAll(wp('tags')).then(setTags).catch(() => {});
     }
+    fetchAll(wp('users'), { roles: 'administrator,editor,author,contributor,shop_manager', context: 'edit', _fields: 'id,name,username' }).then(setAuthors).catch(() => {});
   }, [isPage]);
 
+  // Custom field groups shown for this page/post (ACF location rules: post type, this page, template, category…)
+  const catKeys = useMemo(() => (p && !isPage ? (p.categories || []).map((cid) => { const c = cats.find((x) => x.id === cid); return c ? `category:${c.slug}` : null; }).filter(Boolean) : []), [p, cats, isPage]);
+  const groups = useMemo(() => groupsFor(registry, {
+    post_type: type, id: id || null, status: p ? p.status : null, page_template: p && p.template ? p.template : 'default', terms: catKeys,
+  }), [registry, type, id, p && p.status, p && p.template, catKeys]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
-    if (isNew) { setP(blank); setFeatured(null); setPostTags([]); return; }
+    if (isNew) { setP(blank); setFeatured(null); setPostTags([]); setAcf({}); return; }
     api.get(wp(`${base}/${id}`), { context: 'edit' }).then((x) => {
       setP({
         title: x.title.raw ?? decodeHtml(x.title.rendered), slug: x.slug, content: x.content.raw ?? x.content.rendered, excerpt: x.excerpt.raw ?? '',
         status: x.status, date: x.date, categories: x.categories || [], featured_media: x.featured_media, parent: x.parent || 0, menu_order: x.menu_order || 0,
         template: x.template, comment_status: x.comment_status, sticky: !!x.sticky, meta: x.meta && !Array.isArray(x.meta) ? x.meta : {}, link: x.link, password: x.password || '',
+        author: x.author || 0, seo: x.seo || {},
       });
+      setAcf(x.acf && typeof x.acf === 'object' ? x.acf : {});
       if (x.tags && x.tags.length) api.get(wp('tags'), { include: x.tags.join(','), per_page: 100 }).then(setPostTags).catch(() => {});
       else setPostTags([]);
       if (x.featured_media) api.get(wp(`media/${x.featured_media}`)).then((m) => setFeatured({ id: m.id, src: m.source_url })).catch(() => setFeatured(null));
@@ -58,16 +74,23 @@ export default function PostEdit({ type }) {
     try {
       const tagIds = [];
       for (const t of postTags) tagIds.push(t.id || (await api.post(wp('tags'), { name: t.name })).id);
+      // Only values of fields in the visible groups are sent (other stored values are kept on the server)
+      const fields = groups.flatMap((g) => g.fields || []);
+      const names = new Set(fields.map((f) => f.name));
+      const filled = withDefaults(fields, acf);
       const body = {
         title: p.title, slug: p.slug || undefined, content: p.content, excerpt: p.excerpt, status: statusOverride || p.status, featured_media: featured ? featured.id : 0,
         comment_status: p.comment_status, template: p.template, meta: p.meta, password: p.password || '',
+        acf: Object.fromEntries(Object.entries(filled).filter(([k]) => names.has(k))),
+        ...(p.seo ? { seo: p.seo } : {}),
+        ...(p.author ? { author: p.author } : {}),
         ...(p.date ? { date: p.date } : {}),
         ...(isPage ? { parent: p.parent, menu_order: p.menu_order } : { categories: p.categories, tags: tagIds, sticky: p.sticky }),
       };
       const saved = isNew ? await api.post(wp(base), body) : await api.put(wp(`${base}/${id}`), body);
       showNotice('success', `${isPage ? 'Page' : 'Post'} ${saved.status === 'publish' ? 'published' : 'saved'}.${saved.status === 'publish' ? ` <a href="${saved.link}" target="_blank" rel="noreferrer">View ${isPage ? 'page' : 'post'}</a>` : ''}`);
       if (isNew) navigate(`/${base}/${saved.id}`, { replace: true });
-      else set({ status: saved.status, slug: saved.slug, link: saved.link, date: saved.date });
+      else { set({ status: saved.status, slug: saved.slug, link: saved.link, date: saved.date, seo: saved.seo || p.seo }); if (saved.acf) setAcf(saved.acf); }
     } catch (e) { showNotice('error', e.message); } finally { setSaving(false); }
   };
 
@@ -83,6 +106,8 @@ export default function PostEdit({ type }) {
             {p.link && p.status === 'publish' && <a href={p.link} target="_blank" rel="noreferrer">{p.link}</a>}</p>
           <Postbox><Editor value={p.content} onChange={(content) => set({ content })} /></Postbox>
           <Postbox title="Excerpt"><textarea rows={3} value={p.excerpt} onChange={(e) => set({ excerpt: e.target.value })} /><p className="description">Optional hand-crafted summary. Leave empty to auto-generate from the content.</p></Postbox>
+          <FieldGroups groups={groups} values={acf} onChange={setAcf} registry={registry} />
+          <SeoBox seo={p.seo} onChange={(seo) => set({ seo })} name={p.title} slug={p.slug} onSlug={(slug) => set({ slug })} excerpt={p.excerpt || p.content} permalink={p.link} />
           <Postbox title="Custom Fields">
             {metaEntries.length > 0 && (
               <table className="wp-list-table mb"><thead><tr><th>Name</th><th>Value</th><th /></tr></thead>
@@ -120,6 +145,7 @@ export default function PostEdit({ type }) {
           )}
           {!isPage && <Postbox title="Categories"><TermChecklist terms={cats} value={p.categories} onChange={(categories) => set({ categories })} /></Postbox>}
           {!isPage && <Postbox title="Tags"><TagInput value={postTags} onChange={setPostTags} suggestions={tags} /></Postbox>}
+          <AuthorBox value={p.author} authors={authors} onChange={(author) => set({ author })} />
           <Postbox title="Featured image"><ImageField value={featured} onChange={setFeatured} label="Set featured image" /></Postbox>
           {!isNew && <p><button type="button" className="button-link-delete" onClick={() => confirmDelete('this permanently') && api.del(wp(`${base}/${id}`), { force: true }).then(() => navigate(`/${base}`))}>Delete permanently</button></p>}
         </div>

@@ -191,15 +191,20 @@ function TagSelect({ options, value, onChange, placeholder = 'Select' }) {
 
 function SelectFromOptions({ options, value, onChange, multiple, tags, allowNull = true, placeholder = '- Select -' }) {
   const [search, setSearch] = useState('');
+  // Ticked when the screen opened: listed first (kept in place while ticking, so nothing jumps)
+  const [initial] = useState(() => new Set((Array.isArray(value) ? value : []).map((v) => String(normId(v)))));
   if (!options) return <span className="muted">Loading…</span>;
   if (multiple && tags) return <TagSelect options={options} value={value} onChange={onChange} />;
   const norm = normId;
   if (multiple) {
     const vals = (Array.isArray(value) ? value : []).map(norm);
-    const shown = search ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase())) : options;
+    const filtered = search ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase())) : options;
+    // Long lists: items ticked when the screen opened come first, so the selection is visible without scrolling
+    const shown = options.length > 12 ? [...filtered.filter((o) => initial.has(String(o.id))), ...filtered.filter((o) => !initial.has(String(o.id)))] : filtered;
     return (
       <div>
         {options.length > 12 && <input type="search" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: '100%', marginBottom: 4 }} />}
+        {options.length > 12 && <div className="muted" style={{ fontSize: 12, margin: '0 0 4px' }}>{vals.length} selected</div>}
         <div className="categorychecklist" style={{ maxHeight: 180 }}>
           {shown.map((o) => <label key={o.id}><input type="checkbox" checked={vals.map(String).includes(String(o.id))} onChange={() => onChange(vals.map(String).includes(String(o.id)) ? vals.filter((x) => String(x) !== String(o.id)) : [...vals, o.id])} /> {o.label}</label>)}
         </div>
@@ -302,8 +307,79 @@ function TaxonomyInput({ f, value, onChange, registry }) {
   return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} tags={tags} allowNull={f.allow_null !== 0 || empty} placeholder={f.allow_null !== 0 ? '- Select -' : 'Select'} />;
 }
 
+// Product picker that searches the server as you type: the catalogue is too big (9,000+) to load as
+// one option list, which left products past the first few thousand showing as "(missing)"
+const productNames = new Map();
+function ProductPicker({ value, onChange, multiple }) {
+  const vals = (Array.isArray(value) ? value : value || value === 0 ? [value] : []).map(normId).filter((x) => x !== null && x !== undefined && x !== '');
+  const [, bump] = useState(0);
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState(null);
+  const [open, setOpen] = useState(false);
+  const missing = vals.filter((id) => !productNames.has(String(id)));
+  useEffect(() => {
+    if (!missing.length) return;
+    api.get(wc('products'), { include: missing.join(','), per_page: 100, status: 'any', _fields: 'id,name' })
+      .then((list) => {
+        for (const p of list) productNames.set(String(p.id), decodeHtml(p.name));
+        for (const id of missing) if (!productNames.has(String(id))) productNames.set(String(id), `#${id} (missing)`);
+        bump((n) => n + 1);
+      }).catch(() => {});
+  }, [missing.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) { setResults(null); return undefined; }
+    let live = true;
+    const t = setTimeout(() => {
+      api.get(wc('products'), { search: q, per_page: 30, status: 'any', _fields: 'id,name,status' })
+        .then((list) => { if (!live) return; for (const p of list) productNames.set(String(p.id), decodeHtml(p.name)); setResults(list); })
+        .catch(() => live && setResults([]));
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [search]);
+  const labelOf = (id) => productNames.get(String(id)) || `#${id}`;
+  const picked = new Set(vals.map(String));
+  const choose = (id) => { onChange(multiple ? [...vals, id] : id); setSearch(''); if (!multiple) setOpen(false); };
+  const remove = (id) => onChange(multiple ? vals.filter((x) => String(x) !== String(id)) : null);
+  const shown = (results || []).filter((p) => !picked.has(String(p.id)));
+  return (
+    <div className="tag-select" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <div className="tag-select-box" onClick={(e) => { const i = e.currentTarget.querySelector('input'); if (i) i.focus(); }}>
+        {vals.map((id) => (
+          <span key={id} className="tag-select-tag">
+            <button type="button" aria-label={`Remove ${labelOf(id)}`} onClick={(e) => { e.stopPropagation(); remove(id); }}>×</button>
+            {labelOf(id)}
+          </span>
+        ))}
+        {(multiple || !vals.length || open) && (
+          <input type="text" value={search} placeholder={vals.length && !multiple ? 'Type to replace…' : 'Type a product name or SKU…'} aria-label="Search products"
+            onFocus={() => setOpen(true)} onChange={(e) => { setSearch(e.target.value); setOpen(true); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); if (shown[0]) choose(shown[0].id); }
+              else if (e.key === 'Escape') setOpen(false);
+            }} />
+        )}
+        {!multiple && vals.length > 0 && !open && <button type="button" className="button button-small" style={{ marginLeft: 'auto' }} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>Change</button>}
+      </div>
+      {open && (
+        <ul className="tag-select-menu" role="listbox">
+          {search.trim().length < 2 && <li className="muted">Type at least 2 letters to search products</li>}
+          {results && shown.map((p) => <li key={p.id}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(p.id)}>{decodeHtml(p.name)}{p.status !== 'publish' ? ` (${p.status})` : ''}</button></li>)}
+          {results && !shown.length && <li className="muted">No matches found</li>}
+          {search.trim().length >= 2 && !results && <li className="muted">Searching…</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function PostInput({ f, value, onChange, registry, multiple }) {
   const types = Array.isArray(f.post_type) ? f.post_type : f.post_type ? [f.post_type] : [];
+  if (types.length === 1 && types[0] === 'product') return <ProductPicker value={value} onChange={onChange} multiple={multiple} />;
+  return <PostInputList types={types} f={f} value={value} onChange={onChange} registry={registry} multiple={multiple} />;
+}
+
+function PostInputList({ types, f, value, onChange, registry, multiple }) {
   const opts = useOptions(() => postOptions(types, registry), [types.join(',')]);
   return <SelectFromOptions options={opts} value={value} onChange={onChange} multiple={multiple} tags={f.type !== 'relationship'} />;
 }

@@ -79,16 +79,58 @@ function metaRows(m, fields) {
   return out;
 }
 
-async function importXml(type, xml, { update = false, user = null } = {}) {
+// Same item objects as parse(), read straight from the old site's database
+//   conn: { host, port, user, password, database, prefix }
+async function readFromDb(type, conn) {
+  const mysql = require('mysql2/promise');
+  const P = /^[A-Za-z0-9_]*$/.test(conn.prefix || 'wp_') ? (conn.prefix || 'wp_') : 'wp_';
+  const db = await mysql.createConnection({
+    host: conn.host || 'localhost', port: parseInt(conn.port || '3306', 10), user: conn.user || 'root',
+    password: conn.password || '', database: conn.database, dateStrings: true, charset: 'utf8mb4',
+  });
+  try {
+    const [posts] = await db.query(`SELECT p.*, u.user_login FROM \`${P}posts\` p LEFT JOIN \`${P}users\` u ON u.ID = p.post_author
+      WHERE p.post_type = ? AND p.post_status NOT IN ('auto-draft','inherit') ORDER BY p.ID`, [type]);
+    if (!posts.length) return [];
+    const ids = posts.map((p) => p.ID);
+    const [meta] = await db.query(`SELECT post_id, meta_key, meta_value FROM \`${P}postmeta\` WHERE post_id IN (?) ORDER BY meta_id`, [ids]);
+    const [terms] = await db.query(`SELECT r.object_id, tt.taxonomy, t.slug, t.name FROM \`${P}term_relationships\` r
+      JOIN \`${P}term_taxonomy\` tt ON tt.term_taxonomy_id = r.term_taxonomy_id JOIN \`${P}terms\` t ON t.term_id = tt.term_id WHERE r.object_id IN (?)`, [ids]);
+    const metaOf = new Map(ids.map((id) => [id, new Map()]));
+    for (const m of meta) if (!['_edit_lock', '_edit_last'].includes(m.meta_key)) metaOf.get(m.post_id).set(m.meta_key, m.meta_value ?? '');
+    return posts.map((p) => ({
+      id: p.ID, title: p.post_title || '', slug: p.post_name || '', content: p.post_content || '', excerpt: p.post_excerpt || '',
+      status: p.post_status, type: p.post_type, parentId: p.post_parent || 0, menuOrder: p.menu_order || 0,
+      commentStatus: p.comment_status || 'closed', pingStatus: p.ping_status || 'closed', password: p.post_password || '',
+      dateGmt: p.post_date_gmt || '', date: p.post_date || '', author: p.user_login || '',
+      terms: terms.filter((t) => t.object_id === p.ID).map((t) => ({ taxonomy: t.taxonomy, slug: t.slug, name: t.name })),
+      meta: metaOf.get(p.ID),
+    }));
+  } finally {
+    await db.end();
+  }
+}
+
+async function importXml(type, xml, opts = {}) {
+  return importItems(type, parse(String(xml || '')), opts);
+}
+
+async function importFromDb(type, conn, opts = {}) {
+  if (!conn || !conn.database) throw new Error('Database name is required.');
+  let items;
+  try { items = await readFromDb(type, conn); } catch (e) { throw new Error(`Could not read the old site's database: ${e.message}`); }
+  return importItems(type, items, opts);
+}
+
+async function importItems(type, items, { update = false, user = null } = {}) {
   const reg = await ct.getRegistry();
   const info = reg.types.find((t) => t.name === type);
   if (!info) throw new Error(`Unknown content type "${type}".`);
-  const items = parse(String(xml || ''));
   const mine = items.filter((x) => x.type === type);
   const other = items.length - mine.length;
   if (!mine.length) {
     const found = [...new Set(items.map((x) => x.type).filter(Boolean))];
-    throw new Error(`No ${info.label || type} entries in this file${found.length ? ` (it contains: ${found.join(', ')})` : ''}. Export this post type from the old site and try again.`);
+    throw new Error(`No ${info.label || type} entries found${found.length ? ` (the file contains: ${found.join(', ')})` : ''}.`);
   }
   // All field groups, like the database import: ACF marks each saved field with "_<name>" = field key
   const fields = acf.topLevelFields(reg.field_groups);
@@ -148,4 +190,4 @@ async function importXml(type, xml, { update = false, user = null } = {}) {
   return result;
 }
 
-module.exports = { importXml, parse };
+module.exports = { importXml, importFromDb, parse };

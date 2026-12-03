@@ -169,7 +169,7 @@ function EditForm({ info, registry }) {
 }
 
 // Author meta box: the post's author, defaulting to whoever creates it
-function AuthorBox({ value, authors, onChange }) {
+export function AuthorBox({ value, authors, onChange }) {
   const [extra, setExtra] = useState(null);
   const known = authors.some((u) => u.id === value);
   useEffect(() => {
