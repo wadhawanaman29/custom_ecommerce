@@ -5,6 +5,9 @@ const acf = require('./acf');
 
 const TOP_NAV_TERM = 1195; // frontend_menu_categories: top nav
 const FOOTER_TERM = 1193; // frontend_menu_categories: footer
+// The PHP plugin hard-codes the term IDs of the gr8health site. A database where the categories were
+// created (not imported) has other IDs, so the terms are also matched by their slug.
+const TERM_SLUGS = { [TOP_NAV_TERM]: 'top-nav-menu', [FOOTER_TERM]: 'footer-menu' };
 
 // PHP `trim($x) == true`: any string except "" and "0"
 function phpTrueString(v) {
@@ -17,7 +20,10 @@ function phpTrueString(v) {
 // get_posts(post_type frontend_menus, publish, tax term) ordered like the PHP query
 async function menuPosts(termId, { orderBy = 'menu_order', take } = {}) {
   return prisma.post.findMany({
-    where: { type: 'frontend_menus', status: 'publish', terms: { some: { id: termId } } },
+    where: {
+      type: 'frontend_menus', status: 'publish',
+      terms: { some: TERM_SLUGS[termId] ? { OR: [{ id: termId }, { taxonomy: 'frontend_menu_categories', slug: TERM_SLUGS[termId] }] } : { id: termId } },
+    },
     orderBy: orderBy === 'menu_order' ? [{ menuOrder: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'desc' }],
     ...(take ? { take } : {}),
   });
