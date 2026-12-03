@@ -45,7 +45,7 @@ export default function AnalyticsSettings() {
           <tr><th>Date type</th><td>
             <select value={val('woocommerce_date_type')} onChange={(e) => set('woocommerce_date_type', e.target.value)}>
               {Object.entries(settings.woocommerce_date_type.options || {}).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-            <p className="description">Which order date the Revenue and Orders reports use. WooCommerce's default is Date paid.</p></td></tr>
+            <p className="description">Which order date the Revenue and Orders reports use. Default: Date paid.</p></td></tr>
         )}
         <tr><th>Default date range</th><td>
           <select value={val('woocommerce_default_date_range')} onChange={(e) => set('woocommerce_default_date_range', e.target.value)}>

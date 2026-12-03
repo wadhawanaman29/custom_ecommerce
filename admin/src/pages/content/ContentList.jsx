@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, fetchAll, wp } from '../../api';
+import { api, custom, fetchAll, wp } from '../../api';
 import { useCollection, useNotice, useQueryState } from '../../hooks';
 import { POST_STATUS, decodeHtml } from '../../format';
 import { typeInfo, useContentTypes } from '../../contentTypes';
@@ -26,6 +26,41 @@ export default function ContentList() {
   return <List key={type} info={info} />;
 }
 
+// Import entries of this type from the old site's XML export (Tools → Export there, choose this post type)
+function ImportBox({ info, onDone }) {
+  const [file, setFile] = useState(null);
+  const [update, setUpdate] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!file) return;
+    setBusy(true);
+    try {
+      const xml = await file.text();
+      const r = await api.post(custom(`admin/import/content/${info.name}`), { xml, update });
+      const parts = [`${r.created} added`, `${r.updated} updated`, `${r.skipped} skipped (already here)`];
+      if (r.terms) parts.push(`${r.terms} new categories`);
+      const errs = r.errors && r.errors.length ? ` ${r.errors.length} failed: ${r.errors.slice(0, 3).join('; ')}${r.errors.length > 3 ? '…' : ''}` : '';
+      onDone(`Import finished: ${parts.join(', ')}.${errs}`, !r.errors || !r.errors.length || r.created + r.updated > 0);
+    } catch (err) {
+      onDone(err.message, false);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="postbox import-box" onSubmit={submit}>
+      <div className="postbox-header"><span>Import {info.label}</span></div>
+      <div className="inside">
+        <p className="muted">Upload the XML export from the old site (Tools → Export → choose <strong>{info.label}</strong>). Custom fields, categories and featured images are kept; original IDs are kept when they are free.</p>
+        <p><input type="file" accept=".xml,text/xml,application/xml" onChange={(e) => setFile(e.target.files[0] || null)} aria-label="Export file" /></p>
+        <p><label><input type="checkbox" checked={update} onChange={(e) => setUpdate(e.target.checked)} /> Update entries that already exist (same ID or slug) — otherwise they are skipped</label></p>
+        <p><button type="submit" className="button button-primary" disabled={!file || busy}>{busy ? 'Importing…' : 'Import'}</button></p>
+      </div>
+    </form>
+  );
+}
+
 function List({ info }) {
   const base = info.rest_base;
   const route = `/content/${info.name}`;
@@ -35,6 +70,7 @@ function List({ info }) {
   const [notice, showNotice, closeNotice] = useNotice();
   const [counts, setCounts] = useState({});
   const [terms, setTerms] = useState({});
+  const [importing, setImporting] = useState(false);
   const tax = info.taxonomies[0];
   const params = {
     page: q.page, per_page: 20, status: q.status === 'any' ? 'publish,future,draft,pending,private' : q.status, search: q.search,
@@ -60,8 +96,11 @@ function List({ info }) {
 
   return (
     <>
-      <PageHeader title={info.label} action={`Add new ${info.singular_label}`} actionTo={`${route}/new`} />
+      <PageHeader title={info.label} action={`Add new ${info.singular_label}`} actionTo={`${route}/new`}>
+        <button type="button" className="page-title-action" onClick={() => setImporting(!importing)} aria-expanded={importing}>Import</button>
+      </PageHeader>
       <Notice notice={notice} onClose={closeNotice} />
+      {importing && <ImportBox info={info} onDone={(msg, ok) => { showNotice(ok ? 'success' : 'error', msg); if (ok) { setImporting(false); reload(); loadCounts(); } }} />}
       <div className="tablenav">
         <ul className="subsubsub">
           {STATUSES.filter((s) => s === 'any' || counts[s]).map((s) => (

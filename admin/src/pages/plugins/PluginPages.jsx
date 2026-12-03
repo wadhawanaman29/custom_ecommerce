@@ -22,10 +22,10 @@ export function PluginsOverview() {
   return (
     <>
       <PageHeader title="Plugins" />
-      <p className="muted">How each plugin from the WordPress site is handled. There are no plugins to install — features are built in and configured from the pages in this menu.</p>
+      <p className="muted">How each plugin from the old site is handled. There are no plugins to install — features are built in and configured from the pages in this menu.</p>
       <ul className="subsubsub">{Object.entries(BADGE).map(([k, [l]]) => <li key={k}>{l} <span className="muted">({counts[k] || 0})</span></li>)}</ul>
       <table className="wp-list-table">
-        <thead><tr><th>WordPress plugin</th><th>Status</th><th>Where / how</th></tr></thead>
+        <thead><tr><th>Old site plugin</th><th>Status</th><th>Where / how</th></tr></thead>
         <tbody>{list.map((p) => (
           <tr key={p.name}><td><strong>{p.name}</strong></td><td><span className={`status status-${BADGE[p.status][1]}`}>{BADGE[p.status][0]}</span></td><td>{p.where}</td></tr>
         ))}</tbody>
@@ -44,7 +44,7 @@ export function OrderNumbers() {
   return (
     <>
       <PageHeader title="Order Numbers" />
-      <p className="muted">Replaces <em>WooCommerce Basic Ordernumbers</em>. Existing (imported) order numbers never change; new orders get the next number.</p>
+      <p className="muted">Replaces the old <em>Basic Ordernumbers</em> plugin. Existing (imported) order numbers never change; new orders get the next number.</p>
       <Notice notice={notice} onClose={closeNotice} />
       {st && (
         <div className="cards">
@@ -169,14 +169,14 @@ export function Smtp() {
   };
   return (
     <>
-      <PageHeader title="Email (SMTP)"><Link to="/plugins/email-log">Email log</Link> · <Link to="/woo/settings/email">WooCommerce emails</Link></PageHeader>
+      <PageHeader title="Email (SMTP)"><Link to="/plugins/email-log">Email log</Link> · <Link to="/woo/settings/email">Store emails</Link></PageHeader>
       <p className="muted">Replaces <em>SMTP for AmazonSES – YaySMTP</em>. Emails are queued and sent in the background with automatic retries, so a slow mail server never slows checkout.</p>
       <Notice notice={notice} onClose={closeNotice} />
       <SettingsForm group="smtp" onNotice={showNotice} />
       <Postbox title="Send a test email">
         <div className="flex"><input type="email" className="regular-text" value={to} onChange={(e) => setTo(e.target.value)} placeholder="you@example.com" />
           <button type="button" className="button" disabled={busy || !to} onClick={test}>{busy ? 'Sending…' : 'Send test'}</button></div>
-        <p className="description">The "From" name and address are set in WooCommerce → Settings → Emails. With Amazon SES the From address (or its domain) must be verified in SES.</p>
+        <p className="description">The "From" name and address are set in Store → Settings → Emails. With Amazon SES the From address (or its domain) must be verified in SES.</p>
       </Postbox>
     </>
   );
@@ -321,7 +321,7 @@ export function OrderExport() {
   return (
     <>
       <PageHeader title="Order Export" />
-      <p className="muted">Replaces <em>Advanced Order Export For WooCommerce</em>. Exports CSV (opens in Excel/Google Sheets). Large exports are streamed, so any number of orders works.</p>
+      <p className="muted">Replaces the old <em>Advanced Order Export</em> plugin. Exports CSV (opens in Excel/Google Sheets). Large exports are streamed, so any number of orders works.</p>
       <Notice notice={notice} onClose={closeNotice} />
       <div className="edit-layout">
         <div>

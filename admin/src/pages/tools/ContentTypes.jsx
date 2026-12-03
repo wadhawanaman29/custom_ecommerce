@@ -52,7 +52,7 @@ export default function ContentTypes() {
     <>
       <PageHeader title="Content Types & Custom Fields" />
       <Notice notice={notice} onClose={closeNotice} />
-      <p className="muted">Custom post types, taxonomies and ACF-style field groups. Imported automatically by <Link to="/tools/import">Import from WordPress</Link> (database); or paste exports below.</p>
+      <p className="muted">Custom post types, taxonomies and ACF-style field groups. Imported automatically by <Link to="/tools/import">Import from old site</Link> (database); or paste exports below.</p>
       <div className="flex mb">
         <button type="button" className="button button-primary" onClick={() => setPaste({ kind: 'acf', text: '' })}>Import ACF export (JSON)</button>
         <button type="button" className="button" onClick={() => setPaste({ kind: 'cptui', text: '' })}>Import CPT UI export</button>
@@ -86,8 +86,8 @@ export default function ContentTypes() {
         <Modal title={paste.kind === 'acf' ? 'Import ACF field groups' : 'Import CPT UI post types / taxonomies'} onClose={() => setPaste(null)}
           footer={<><button type="button" className="button" onClick={() => setPaste(null)}>Cancel</button><button type="button" className="button button-primary" disabled={!paste.text.trim() || busy} onClick={importPaste}>{busy ? 'Importing…' : 'Import'}</button></>}>
           <p className="muted">{paste.kind === 'acf'
-            ? 'In WordPress: Custom Fields (ACF) → Tools → Export Field Groups → select all → Export As JSON. Upload the file or paste its contents. Groups with the same key are replaced.'
-            : 'In WordPress: CPT UI → Tools → Export Post Types (and Export Taxonomies). Paste the JSON. Types with the same name are updated.'}</p>
+            ? 'On the old site: Custom Fields (ACF) → Tools → Export Field Groups → select all → Export As JSON. Upload the file or paste its contents. Groups with the same key are replaced.'
+            : 'On the old site: CPT UI → Tools → Export Post Types (and Export Taxonomies). Paste the JSON. Types with the same name are updated.'}</p>
           <p><input type="file" accept=".json,application/json" onChange={loadFile} /></p>
           <textarea rows={14} className="html-editor" value={paste.text} onChange={(e) => setPaste({ ...paste, text: e.target.value })} placeholder="[ { &quot;key&quot;: &quot;group_…&quot;, &quot;title&quot;: …, &quot;fields&quot;: [ … ] } ]" />
         </Modal>

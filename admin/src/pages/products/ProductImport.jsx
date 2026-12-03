@@ -46,12 +46,12 @@ export default function ProductImport() {
       <div className="grid-2" style={{ alignItems: "start" }}>
         <div>
           <Postbox title="1. Choose a CSV file">
-            <p>Use the file from <strong>WooCommerce → Products → Export</strong> on any WooCommerce site, or from <strong>Products → Export</strong> here. You can edit it in Excel first; save it as <em>CSV UTF-8</em>.</p>
+            <p>Use the file from <strong>Products → Export</strong> here or on the old site. You can edit it in Excel first; save it as <em>CSV UTF-8</em>.</p>
             <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0] || null); setResult(null); setJob(null); }} />
           </Postbox>
           <Postbox title="2. Options">
             <p><strong>Where is the file from?</strong></p>
-            <label style={{ display: "block", marginBottom: 6 }}><input type="radio" name="src" checked={source === 'this'} onChange={() => setSource('this')} /> This store (exported here, or from the old gr8health WordPress) — match products by ID, then SKU</label>
+            <label style={{ display: "block", marginBottom: 6 }}><input type="radio" name="src" checked={source === 'this'} onChange={() => setSource('this')} /> This store (exported here, or from the old gr8health site) — match products by ID, then SKU</label>
             <label style={{ display: "block", marginBottom: 6 }}><input type="radio" name="src" checked={source === 'other'} onChange={() => setSource('other')} /> Another store — ignore its IDs, match by SKU only</label>
             <p style={{ marginTop: 12 }}>
               <label><input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} /> <strong>Update existing products</strong></label>

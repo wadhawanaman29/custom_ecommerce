@@ -49,7 +49,7 @@ const MENU = [
   { to: '/media', label: 'Media', icon: 'image', perm: 'content' },
   { label: 'Pages', icon: 'file', base: '/pages', perm: 'content', children: [{ to: '/pages', label: 'All Pages', end: true }, { to: '/pages/new', label: 'Add New' }] },
   { to: '/comments', label: 'Comments', icon: 'chat', perm: 'content' },
-  { label: 'WooCommerce', icon: 'cart', base: '/woo', perm: 'shop', children: [
+  { label: 'Store', icon: 'cart', base: '/woo', perm: 'shop', children: [
     { to: '/orders', label: 'Orders' }, { to: '/customers', label: 'Customers' }, { to: '/coupons', label: 'Coupons' },
     { to: '/reports', label: 'Reports (legacy)' }, { to: '/woo/settings', label: 'Settings' },
   ] },
@@ -72,7 +72,7 @@ const MENU = [
     { to: '/plugins/order-export', label: 'Order Export' }, { to: '/plugins/stock-notify', label: 'Stock Notify' },
   ] },
   { label: 'Users', icon: 'users', base: '/users', perm: 'users', children: [{ to: '/users', label: 'All Users', end: true }, { to: '/users/new', label: 'Add New' }] },
-  { label: 'Tools', icon: 'wrench', base: '/tools', perm: 'settings', children: [{ to: '/tools/import', label: 'Import from WordPress' }, { to: '/tools/content-types', label: 'Content Types' }, { to: '/tools/api-keys', label: 'REST API keys' }] },
+  { label: 'Tools', icon: 'wrench', base: '/tools', perm: 'settings', children: [{ to: '/tools/import', label: 'Import from old site' }, { to: '/tools/content-types', label: 'Content Types' }, { to: '/tools/api-keys', label: 'REST API keys' }] },
   { label: 'Settings', icon: 'gear', base: '/settings', perm: 'settings', children: [{ to: '/settings', label: 'General', end: true }, { to: '/settings/reading', label: 'Reading' }] },
 ];
 

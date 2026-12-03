@@ -507,8 +507,8 @@ input:not([type]) { border: 1px solid var(--input-border); border-radius: 10px; 
 .chart rect { transform-origin: bottom; transform-box: fill-box; animation: grow .5s var(--ease) both; }
 @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 /* report charts: lines draw in, bars grow in */
-.report-chart path.draw:not([stroke-dasharray]) { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .7s var(--ease) forwards; }
-.report-chart path.draw[stroke-dasharray] { opacity: 0; animation: fade .5s var(--ease) .25s forwards; }
+.report-chart .chart-reveal { transform-box: view-box; transform-origin: 0 0; animation: chart-reveal .7s var(--ease) both; }
+@keyframes chart-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .report-chart rect { transform-origin: bottom; transform-box: fill-box; animation: grow .45s var(--ease) both; }
 .report-chart circle { animation: fade .3s ease .45s both; }
 @keyframes draw { to { stroke-dashoffset: 0; } }

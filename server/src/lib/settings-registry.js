@@ -14,11 +14,11 @@ const groups = [
   { id: 'advanced', label: 'Advanced', description: '', parent_id: '', sub_groups: [] },
   { id: 'analytics', label: 'Analytics', description: '', parent_id: '', sub_groups: [] },
   // Plugin replacements
-  { id: 'ordernumbers', label: 'Order Numbers', description: 'WooCommerce Basic Ordernumbers', parent_id: '', sub_groups: [] },
+  { id: 'ordernumbers', label: 'Order Numbers', description: 'Sequential order numbers', parent_id: '', sub_groups: [] },
   { id: 'storewide_sale', label: 'Storewide Sale', description: 'Storewide Sale', parent_id: '', sub_groups: [] },
   { id: 'auto_sku', label: 'Auto SKU', description: 'Easy Auto SKU Generator', parent_id: '', sub_groups: [] },
   { id: 'smtp', label: 'SMTP', description: 'SMTP for Amazon SES (YaySMTP)', parent_id: '', sub_groups: [] },
-  { id: 'wp', label: 'WordPress', description: 'Site settings (Settings → General/Reading/Permalinks)', parent_id: '', sub_groups: [] },
+  { id: 'wp', label: 'Site', description: 'Site settings (Settings → General/Reading/Permalinks)', parent_id: '', sub_groups: [] },
 ];
 
 const s = (group, id, label, type, def, extra = {}) => ({ group_id: group, id, label, type, default: def, description: '', tip: '', ...extra });
@@ -110,7 +110,7 @@ const settings = [
   s('email', 'woocommerce_email_from_name', '"From" name', 'text', ''),
   s('email', 'woocommerce_email_from_address', '"From" address', 'email', ''),
   s('email', 'woocommerce_email_header_image', 'Header image', 'text', ''),
-  s('email', 'woocommerce_email_footer_text', 'Footer text', 'textarea', '{site_title} &mdash; Built with {WooCommerce}'),
+  s('email', 'woocommerce_email_footer_text', 'Footer text', 'textarea', '{site_title}'),
   s('email', 'woocommerce_email_base_color', 'Base color', 'color', '#7f54b3'),
   s('email', 'woocommerce_email_background_color', 'Background color', 'color', '#f7f7f7'),
   s('email', 'woocommerce_email_body_background_color', 'Body background color', 'color', '#ffffff'),
@@ -163,7 +163,7 @@ const settings = [
   s('smtp', 'smtp_encryption', 'Encryption', 'select', 'tls', { options: { tls: 'TLS (STARTTLS, port 587)', ssl: 'SSL (port 465)', none: 'None' } }),
   s('smtp', 'smtp_username', 'SMTP username', 'text', '', { description: 'Amazon SES: the SMTP username from SES → SMTP settings (not your AWS access key).' }),
   s('smtp', 'smtp_password', 'SMTP password', 'password', ''),
-  s('smtp', 'smtp_force_from', 'Always send from the "From" address', 'checkbox', 'yes', { description: 'Uses WooCommerce → Settings → Emails → "From" name/address. SES requires a verified sender.' }),
+  s('smtp', 'smtp_force_from', 'Always send from the "From" address', 'checkbox', 'yes', { description: 'Uses Store → Settings → Emails → "From" name/address. SES requires a verified sender.' }),
 
   // Analytics (WooCommerce → Analytics → Settings)
   s('analytics', 'woocommerce_excluded_report_order_statuses', 'Excluded statuses', 'multiselect', ['pending', 'failed', 'cancelled'], { description: 'Orders with these statuses are excluded from all reports.' }),

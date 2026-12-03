@@ -188,6 +188,7 @@ export function ReportChart({
   labels, current: currentIn, previous: previousIn, format = 'money', currentLabel, previousLabel, type = 'line', showCurrent = true, showPrevious = true,
 }) {
   const [hover, setHover] = useState(null);
+  const clipId = useMemo(() => `chart-clip-${Math.random().toString(36).slice(2)}`, []);
   // Hidden series (legend checkboxes) are left out of the drawing and the y-axis scale
   const current = showCurrent ? currentIn : null;
   const previous = showPrevious ? previousIn : null;
@@ -227,11 +228,16 @@ export function ReportChart({
             {current && <rect x={previous ? x(i) : x(i) - bw / 2} y={y(current[i])} width={bw} height={H - B - y(current[i])} fill="#4f46e5" />}
           </g>
         )) : (
+          // Lines are revealed left to right by a clip (dash tricks break with non-scaling strokes:
+          // Chrome cut the current line short and the comparison dashes could vanish)
           <>
-            {previous && <path className="draw" pathLength="1" d={path(previous)} fill="none" stroke="#ec4899" strokeDasharray="0.012 0.008" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-            {current && <path className="draw" pathLength="1" d={path(current)} fill="none" stroke="#4f46e5" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-            {current && n <= 62 && current.map((v, i) => <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#4f46e5" />)}
-            {previous && n <= 62 && previous.map((v, i) => <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#ec4899" />)}
+            <defs><clipPath id={clipId}><rect key={`${n}-${type}`} className="chart-reveal" x="0" y="0" width={W} height={H} /></clipPath></defs>
+            <g clipPath={`url(#${clipId})`}>
+              {previous && <path d={path(previous)} fill="none" stroke="#ec4899" strokeDasharray="6 4" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+              {current && <path d={path(current)} fill="none" stroke="#4f46e5" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+              {current && n <= 62 && current.map((v, i) => <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#4f46e5" />)}
+              {previous && n <= 62 && previous.map((v, i) => <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#ec4899" />)}
+            </g>
           </>
         )}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#999" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}

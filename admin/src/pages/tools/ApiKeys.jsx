@@ -31,7 +31,7 @@ export default function ApiKeys() {
     <>
       <PageHeader title="REST API keys" onAction={() => setCreating({ description: '', permissions: 'read', user_id: '' })} action="Add key" />
       <Notice notice={notice} onClose={closeNotice} />
-      <p className="muted">Keys work exactly like WooCommerce consumer keys (Basic auth or <code>consumer_key</code>/<code>consumer_secret</code> query params) on <code>/wp-json/wc/v3</code>. Keys imported from WordPress keep working.</p>
+      <p className="muted">Keys work as consumer keys (Basic auth or <code>consumer_key</code>/<code>consumer_secret</code> query params) on <code>/wp-json/wc/v3</code>. Keys imported from the old site keep working.</p>
       {loading && !keys ? <Loading /> : (
         <table className="wp-list-table">
           <thead><tr><th>Description</th><th>Consumer key ending in</th><th>User</th><th>Permissions</th><th>Last access</th><th /></tr></thead>

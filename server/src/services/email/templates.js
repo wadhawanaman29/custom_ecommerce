@@ -65,7 +65,9 @@ function placeholders(text, ctx) {
     .replace(/\{site_url\}/g, config.frontendUrl)
     .replace(/\{order_number\}/g, ctx.order ? ctx.order.number || String(ctx.order.id) : '')
     .replace(/\{order_date\}/g, ctx.order ? new Date(ctx.order.createdAt).toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' }) : '')
-    .replace(/\{WooCommerce\}/g, 'WooCommerce')
+    // The old platform's credit ("— Built with {WooCommerce}") is dropped, never shown
+    .replace(/\s*(&mdash;|—|-)?\s*Built with\s*\{WooCommerce\}/gi, '')
+    .replace(/\{WooCommerce\}/g, '')
     .replace(/\{store_email\}/g, ctx.storeEmail || '');
 }
 

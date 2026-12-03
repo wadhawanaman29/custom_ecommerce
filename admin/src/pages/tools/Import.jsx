@@ -82,9 +82,9 @@ export default function Import() {
 
   return (
     <>
-      <PageHeader title="Import from WordPress" />
+      <PageHeader title="Import from old site" />
       <Notice notice={notice} onClose={closeNotice} />
-      <p className="muted">Copies your WooCommerce store and WordPress content into this system. Original IDs are kept, and existing records are skipped, so you can run it again later to pick up new orders/customers (e.g. just before switching over).</p>
+      <p className="muted">Copies your old store and site content into this system. Original IDs are kept, and existing records are skipped, so you can run it again later to pick up new orders/customers (e.g. just before switching over).</p>
       <nav className="nav-tab-wrapper">
         <button type="button" className={`nav-tab ${tab === 'db' ? 'nav-tab-active' : ''}`} onClick={() => { setTab('db'); setTest(null); }}>From database (recommended)</button>
         <button type="button" className={`nav-tab ${tab === 'rest' ? 'nav-tab-active' : ''}`} onClick={() => { setTab('rest'); setTest(null); }}>From live site (REST API)</button>
@@ -92,8 +92,8 @@ export default function Import() {
       <div className="edit-layout">
         <div>
           {tab === 'db' ? (
-            <Postbox title="WordPress database connection">
-              <p className="muted">Most complete: includes password hashes (customers keep their logins), API keys and everything WooCommerce stores. Read-only access is enough. For a remote server, use a DB export imported into local MySQL, or an SSH tunnel.</p>
+            <Postbox title="Old site database connection">
+              <p className="muted">Most complete: includes password hashes (customers keep their logins), API keys and everything the old store keeps. Read-only access is enough. For a remote server, use a DB export imported into local MySQL, or an SSH tunnel.</p>
               <div className="grid-3">
                 <div className="field"><label>Host</label><input type="text" value={db.host} onChange={(e) => setDb({ ...db, host: e.target.value })} /></div>
                 <div className="field"><label>Port</label><input type="text" value={db.port} onChange={(e) => setDb({ ...db, port: e.target.value })} /></div>
@@ -112,13 +112,13 @@ export default function Import() {
               <label className="inline" style={{ color: db.reset ? 'var(--danger)' : undefined }}><input type="checkbox" checked={db.reset} onChange={(e) => setDb({ ...db, reset: e.target.checked })} /> Reset: delete existing store data before importing (administrators are kept)</label>
             </Postbox>
           ) : (
-            <Postbox title="Live WordPress site">
-              <p className="muted">Use when you can't reach the database. Create keys in the old site under WooCommerce → Settings → Advanced → REST API (Read access). An Application Password (Users → Profile) adds drafts, private pages, staff users and menus. Customer passwords cannot be exported over the API.</p>
+            <Postbox title="Live old site">
+              <p className="muted">Use when you can't reach the database. Create read-only REST API keys in the old site’s store settings (Advanced → REST API). An Application Password (Users → Profile) adds drafts, private pages, staff users and menus. Customer passwords cannot be exported over the API.</p>
               <div className="field"><label>Site URL</label><input type="url" value={rest.site_url} onChange={(e) => setRest({ ...rest, site_url: e.target.value })} placeholder="https://content.example.com" /></div>
               <div className="grid-2">
                 <div className="field"><label>Consumer key</label><input type="text" value={rest.consumer_key} onChange={(e) => setRest({ ...rest, consumer_key: e.target.value })} placeholder="ck_…" autoComplete="off" /></div>
                 <div className="field"><label>Consumer secret</label><input type="password" value={rest.consumer_secret} onChange={(e) => setRest({ ...rest, consumer_secret: e.target.value })} placeholder="cs_…" autoComplete="new-password" /></div>
-                <div className="field"><label>WordPress username (optional)</label><input type="text" value={rest.wp_user} onChange={(e) => setRest({ ...rest, wp_user: e.target.value })} autoComplete="off" /></div>
+                <div className="field"><label>Old site username (optional)</label><input type="text" value={rest.wp_user} onChange={(e) => setRest({ ...rest, wp_user: e.target.value })} autoComplete="off" /></div>
                 <div className="field"><label>Application password (optional)</label><input type="password" value={rest.wp_app_password} onChange={(e) => setRest({ ...rest, wp_app_password: e.target.value })} autoComplete="new-password" /></div>
               </div>
               <label className="inline"><input type="checkbox" checked={rest.download_media} onChange={(e) => setRest({ ...rest, download_media: e.target.checked })} /> Download media files into this server (otherwise images keep loading from the old site)</label><br />

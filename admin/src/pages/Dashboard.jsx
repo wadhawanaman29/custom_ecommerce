@@ -48,7 +48,7 @@ export default function Dashboard() {
             <div>
               {stats.woo_status && (
                 <div className="postbox woo-status">
-                  <div className="postbox-header"><span>WooCommerce Status</span></div>
+                  <div className="postbox-header"><span>Store Status</span></div>
                   <Link className="ws-row" to="/analytics/revenue?period=month&chart=net_revenue">
                     <span className="ws-icon" aria-hidden="true">📊</span>
                     <span><strong className="ws-value">{price(stats.woo_status.net_sales_month)}</strong><small>net sales this month</small></span>

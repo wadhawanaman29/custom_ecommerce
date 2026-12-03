@@ -140,10 +140,10 @@ async function run(opts, log = console.log) {
   // Probe credentials early
   if (opts.consumerKey) {
     await api.wc('system_status', {}).catch(async (e) => {
-      if (e.status === 401 || e.status === 403) throw new Error(`WooCommerce keys rejected: ${e.message}`);
+      if (e.status === 401 || e.status === 403) throw new Error(`Store API keys rejected: ${e.message}`);
       await api.wc('products', { per_page: 1 });
     });
-    log('WooCommerce API: connected');
+    log('Store API: connected');
   }
 
   // ── Settings & payment gateways ──

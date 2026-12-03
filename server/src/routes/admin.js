@@ -124,6 +124,18 @@ const restOpts = (b) => ({
   wpUser: String(b.wp_user || ''), wpAppPassword: String(b.wp_app_password || ''),
 });
 
+// Import entries of one custom post type from the old site's XML export file
+//   body: { xml: "<rss …>", update?: true }  → { created, updated, skipped, terms, other_types, errors }
+router.post('/import/content/:type', can('edit_others_posts'), ah(async (req, res) => {
+  const b = req.body || {};
+  if (!b.xml || typeof b.xml !== 'string') throw badRequest('missing_file', 'Choose the XML export file to import.');
+  try {
+    res.json(await require('../services/import/wxr').importXml(String(req.params.type), b.xml, { update: !!b.update, user: req.user }));
+  } catch (e) {
+    throw badRequest('import_failed', e.message);
+  }
+}));
+
 router.post('/import/test-db', admin, ah(async (req, res) => {
   const o = dbOpts(req.body || {});
   if (!o.database) throw badRequest('missing_database', 'Database name is required.');

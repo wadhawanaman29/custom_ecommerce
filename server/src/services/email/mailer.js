@@ -50,7 +50,7 @@ async function getTransport(s) {
 async function deliver({ to, subject, html }) {
   const s = await smtpSettings();
   if (s.mailer === 'log') return { skipped: true };
-  if (!s.fromEmail) throw new Error('Set the "From" address in WooCommerce → Settings → Emails.');
+  if (!s.fromEmail) throw new Error('Set the "From" address in Store → Settings → Emails.');
   const t = await getTransport(s);
   const info = await t.sendMail({ from: { name: s.fromName, address: s.fromEmail }, to, subject, html, text: html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+\n/g, '\n').replace(/[ \t]+/g, ' ').trim() });
   return { messageId: info.messageId };

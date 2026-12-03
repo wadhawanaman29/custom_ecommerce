@@ -233,7 +233,7 @@ function Gateways({ onNotice }) {
   return (
     <>
       <h2>Payment methods</h2>
-      <p className="muted">Gateway credentials imported from WordPress are kept here. Payments themselves are processed by your frontend/payment provider; mark orders paid through the API.</p>
+      <p className="muted">Gateway credentials imported from the old site are kept here. Payments themselves are processed by your frontend/payment provider; mark orders paid through the API.</p>
       <table className="wp-list-table">
         <thead><tr><th>Method</th><th>Enabled</th><th>Description</th><th>Order</th><th /></tr></thead>
         <tbody>{gateways.map((g) => (
@@ -245,7 +245,7 @@ function Gateways({ onNotice }) {
             <td><a href="#" onClick={(e) => { e.preventDefault(); setEditing(JSON.parse(JSON.stringify(g))); }}>Manage</a></td>
           </tr>
         ))}
-        {!gateways.length && <tr className="empty"><td colSpan={5}>No payment methods. Run the seed script or import from WordPress.</td></tr>}
+        {!gateways.length && <tr className="empty"><td colSpan={5}>No payment methods. Run the seed script or import from the old site.</td></tr>}
         </tbody>
       </table>
       {editing && (
