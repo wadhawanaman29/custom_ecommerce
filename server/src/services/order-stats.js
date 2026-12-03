@@ -22,6 +22,8 @@ function rowsFor(order, returning) {
       orderId: order.id,
       status: order.status,
       createdAt: order.createdAt,
+      datePaid: order.datePaid || null,
+      dateCompleted: order.dateCompleted || null,
       customerId: order.customerId || null,
       numItemsSold: lines.reduce((a, l) => a + l.quantity, 0),
       netTotal: n(order.total) - n(order.totalTax) - n(order.shippingTotal),

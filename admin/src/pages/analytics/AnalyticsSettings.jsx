@@ -41,6 +41,12 @@ export default function AnalyticsSettings() {
           <p className="description">Orders with these statuses are excluded from the totals in your reports. Default: Pending payment, Failed, Cancelled.</p></td></tr>
         <tr><th>Actionable statuses</th><td><StatusChecks value={arr('woocommerce_actionable_order_statuses')} onChange={(v) => set('woocommerce_actionable_order_statuses', v)} />
           <p className="description">Orders with these statuses require action on behalf of the store admin.</p></td></tr>
+        {settings.woocommerce_date_type && (
+          <tr><th>Date type</th><td>
+            <select value={val('woocommerce_date_type')} onChange={(e) => set('woocommerce_date_type', e.target.value)}>
+              {Object.entries(settings.woocommerce_date_type.options || {}).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <p className="description">Which order date the Revenue and Orders reports use. WooCommerce's default is Date paid.</p></td></tr>
+        )}
         <tr><th>Default date range</th><td>
           <select value={val('woocommerce_default_date_range')} onChange={(e) => set('woocommerce_default_date_range', e.target.value)}>
             {Object.entries(settings.woocommerce_default_date_range.options || {}).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td></tr>

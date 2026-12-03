@@ -168,6 +168,10 @@ const settings = [
   // Analytics (WooCommerce → Analytics → Settings)
   s('analytics', 'woocommerce_excluded_report_order_statuses', 'Excluded statuses', 'multiselect', ['pending', 'failed', 'cancelled'], { description: 'Orders with these statuses are excluded from all reports.' }),
   s('analytics', 'woocommerce_actionable_order_statuses', 'Actionable statuses', 'multiselect', ['processing', 'on-hold'], { description: 'Orders with these statuses need attention from a store manager.' }),
+  s('analytics', 'woocommerce_date_type', 'Date type', 'select', 'date_paid', {
+    options: { date_created: 'Date created', date_paid: 'Date paid', date_completed: 'Date completed' },
+    description: 'Database date field considered for Revenue and Orders reports.',
+  }),
   s('analytics', 'woocommerce_default_date_range', 'Default date range', 'select', 'period=month&compare=previous_period', {
     options: {
       'period=today&compare=previous_period': 'Today', 'period=week&compare=previous_period': 'Week to date', 'period=month&compare=previous_period': 'Month to date',

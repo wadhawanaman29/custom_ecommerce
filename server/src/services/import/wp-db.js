@@ -754,6 +754,14 @@ async function orderItemsFor(orderIds) {
   return items;
 }
 
+// Shipping and tax inside a refund (WooCommerce stores them negative on the refund), for analytics returns
+function refundSplit(m, op, row) {
+  const abs = (v) => Math.abs(num(v) || 0);
+  const shipping = op ? abs(op.shipping_total_amount) : abs(m.get('_order_shipping'));
+  const tax = op ? abs(row && row.tax_amount) : abs(m.get('_order_tax')) + abs(m.get('_order_shipping_tax'));
+  return { shippingTotal: shipping, taxTotal: tax };
+}
+
 async function migrateOrders() {
   log('Orders…');
   const hposOpt = await q(`SELECT option_value AS v FROM ${T('options')} WHERE option_name = 'woocommerce_custom_orders_table_enabled'`);
@@ -779,7 +787,12 @@ async function migrateOrders() {
     const ids = orders.map((o) => o.id);
     if (firstNewId.value === null && ids.length) firstNewId.value = ids[0];
     const present = await existingIds('order', [...ids, ...refunds.map((r) => r.orderId)]);
-    counts.refunds += await insertMany('orderRefund', refunds.filter((r) => present.has(r.orderId)));
+    const keep = refunds.filter((r) => present.has(r.orderId));
+    counts.refunds += await insertMany('orderRefund', keep);
+    // Refunds imported before the shipping/tax split existed: fill it in
+    for (const r of keep) {
+      if (r.shippingTotal || r.taxTotal) await prisma.orderRefund.updateMany({ where: { id: r.id, shippingTotal: 0, taxTotal: 0 }, data: { shippingTotal: r.shippingTotal, taxTotal: r.taxTotal } });
+    }
     counts.items += await insertMany('orderItem', await orderItemsFor(ids));
     // Order notes for this batch only
     const notes = ids.length ? await q(`SELECT comment_ID, comment_post_ID, comment_author, comment_content, comment_date_gmt FROM ${T('comments')} WHERE comment_type = 'order_note' AND comment_post_ID IN (?)`, [ids]) : [];
@@ -822,9 +835,11 @@ async function migrateOrders() {
       });
       const refundRows = await q(`SELECT * FROM ${T('wc_orders')} WHERE type = 'shop_order_refund' AND parent_order_id IN (?)`, [ids]);
       const rm = await metaFor('wc_orders_meta', 'order_id', refundRows.map((r) => r.id));
+      const refundOps = new Map();
+      if (refundRows.length) for (const o of await q(`SELECT * FROM ${T('wc_order_operational_data')} WHERE order_id IN (?)`, [refundRows.map((r) => r.id)])) refundOps.set(o.order_id, o);
       const refunds = refundRows.map((r) => {
         const m = rm.get(r.id) || new Map();
-        return { id: r.id, orderId: r.parent_order_id, amount: Math.abs(num(m.get('_refund_amount')) ?? num(r.total_amount) ?? 0), reason: m.get('_refund_reason') || '', refundedBy: parseInt(m.get('_refunded_by'), 10) || 0, refundedPayment: yes(m.get('_refunded_payment')), createdAt: gmt(r.date_created_gmt) || new Date() };
+        return { id: r.id, orderId: r.parent_order_id, amount: Math.abs(num(m.get('_refund_amount')) ?? num(r.total_amount) ?? 0), ...refundSplit(m, refundOps.get(r.id), r), reason: m.get('_refund_reason') || '', refundedBy: parseInt(m.get('_refunded_by'), 10) || 0, refundedPayment: yes(m.get('_refunded_payment')), createdAt: gmt(r.date_created_gmt) || new Date() };
       });
       await saveBatch(orders, refunds);
     }
@@ -854,7 +869,7 @@ async function migrateOrders() {
       const rm = await metaFor('postmeta', 'post_id', refundPosts.map((r) => r.ID));
       const refunds = refundPosts.map((r) => {
         const m = rm.get(r.ID) || new Map();
-        return { id: r.ID, orderId: r.post_parent, amount: Math.abs(num(m.get('_refund_amount')) || 0), reason: m.get('_refund_reason') || r.post_excerpt || '', refundedBy: parseInt(m.get('_refunded_by'), 10) || 0, refundedPayment: yes(m.get('_refunded_payment')), createdAt: gmt(r.post_date_gmt) || new Date() };
+        return { id: r.ID, orderId: r.post_parent, amount: Math.abs(num(m.get('_refund_amount')) || 0), ...refundSplit(m), reason: m.get('_refund_reason') || r.post_excerpt || '', refundedBy: parseInt(m.get('_refunded_by'), 10) || 0, refundedPayment: yes(m.get('_refunded_payment')), createdAt: gmt(r.post_date_gmt) || new Date() };
       });
       await saveBatch(orders, refunds);
     }

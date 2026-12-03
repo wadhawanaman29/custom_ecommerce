@@ -539,6 +539,25 @@ async function saveOrder(body, s, existing = null, req = null) {
   return orderId;
 }
 
+// Shipping and tax inside a refund (for analytics returns), from WooCommerce-style line_items:
+// [{ id, quantity, refund_total, refund_tax: [{ id, refund_total }] }]. Without refund_total/refund_tax a
+// quantity refunds that share of the line's total and tax.
+function refundSplit(order, lineItems, s) {
+  let shipping = 0;
+  let tax = 0;
+  for (const li of Array.isArray(lineItems) ? lineItems : []) {
+    const item = (order.items || []).find((i) => i.id === parseInt(li.id, 10));
+    if (!item) continue;
+    const qty = parseInt(li.quantity, 10) || 0;
+    const share = item.quantity > 0 && qty > 0 ? Math.min(qty, item.quantity) / item.quantity : 0;
+    const lineTotal = li.refund_total !== undefined ? Math.abs(num(li.refund_total)) : num(item.total) * share;
+    const lineTax = Array.isArray(li.refund_tax) ? li.refund_tax.reduce((n, t) => n + Math.abs(num(t.refund_total)), 0) : num(item.totalTax) * share;
+    if (item.type === 'shipping') shipping += lineTotal;
+    tax += lineTax;
+  }
+  return { shippingTotal: round(shipping, s.dp), taxTotal: round(tax, s.dp) };
+}
+
 async function refundOrder(order, body, s, req) {
   const amount = num(body.amount);
   const refunded = (order.refunds || []).reduce((n, r) => n + num(r.amount), 0);
@@ -552,6 +571,7 @@ async function refundOrder(order, body, s, req) {
     data: {
       orderId: order.id, amount, reason: String(body.reason || ''), refundedBy: req && req.user ? req.user.id : 0,
       refundedPayment: false, lineItems: Array.isArray(body.line_items) ? body.line_items : [],
+      ...refundSplit(order, body.line_items, s),
     },
   });
   // Restock refunded line items if requested

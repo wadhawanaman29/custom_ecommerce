@@ -51,6 +51,9 @@ function ReportFrame({
   const selected = metrics.some((m) => m.key === q.chart) ? q.chart : metrics[0].key;
   const metric = metrics.find((m) => m.key === selected);
   const chartKey = chartMap[selected] || selected;
+  // Legend checkboxes: show/hide the current and comparison series (at least one stays on)
+  const [series, setSeries] = useState({ current: true, previous: true });
+  const toggleSeries = (k) => setSeries((s) => (s[k] && !s[k === 'current' ? 'previous' : 'current'] ? s : { ...s, [k]: !s[k] }));
   return (
     <>
       <PageHeader title={title} />
@@ -64,8 +67,8 @@ function ReportFrame({
               <div className="postbox-header">
                 <span className="flex">
                   <span>{metric.label}</span>
-                  <span className="legend"><span className="dot" style={{ background: '#4f46e5' }} />{ranges.label.replace(/^.*\(/, '').replace(')', '')} <strong>{fmt[metric.format || 'money'](totals[selected])}</strong></span>
-                  <span className="legend"><span className="dot" style={{ background: '#ec4899' }} />{ranges.compareLabel.replace(/^.*\(/, '').replace(')', '')} <strong>{prevTotals ? fmt[metric.format || 'money'](prevTotals[selected]) : '–'}</strong></span>
+                  <label className="legend legend-toggle" style={{ '--c': '#4f46e5' }}><input type="checkbox" checked={series.current} onChange={() => toggleSeries('current')} />{ranges.label.replace(/ \(.*/, '')} ({ranges.label.replace(/^.*\(/, '').replace(')', '')}) <strong>{fmt[metric.format || 'money'](totals[selected])}</strong></label>
+                  <label className="legend legend-toggle" style={{ '--c': '#ec4899' }}><input type="checkbox" checked={series.previous} onChange={() => toggleSeries('previous')} />{ranges.compareLabel.replace(/^vs\. /, '').replace(/ \(.*/, '')} ({ranges.compareLabel.replace(/^.*\(/, '').replace(')', '')}) <strong>{prevTotals ? fmt[metric.format || 'money'](prevTotals[selected]) : '–'}</strong></label>
                 </span>
                 <span className="flex">
                   <select value={interval} onChange={(e) => setQ({ interval: e.target.value })} aria-label="Interval">{intervalsFor(ranges.days).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
@@ -78,7 +81,7 @@ function ReportFrame({
                   labels={revenue.cur.intervals.map((iv) => intervalLabel(iv, interval))}
                   current={revenue.cur.intervals.map((iv) => iv.subtotals[chartKey] || 0)}
                   previous={revenue.cur.intervals.map((_, i) => (revenue.prev.intervals[i] ? revenue.prev.intervals[i].subtotals[chartKey] || 0 : 0))}
-                  format={metric.format || 'money'} type={q.chart_type}
+                  format={metric.format || 'money'} type={q.chart_type} showCurrent={series.current} showPrevious={series.previous}
                   currentLabel={ranges.label.replace(/ \(.*/, '')} previousLabel={ranges.compareLabel.replace(/^vs\. /, '').replace(/ \(.*/, '')}
                 />
               </div>

@@ -184,8 +184,13 @@ const niceMax = (v) => {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 };
 
-export function ReportChart({ labels, current, previous, format = 'money', currentLabel, previousLabel, type = 'line' }) {
+export function ReportChart({
+  labels, current: currentIn, previous: previousIn, format = 'money', currentLabel, previousLabel, type = 'line', showCurrent = true, showPrevious = true,
+}) {
   const [hover, setHover] = useState(null);
+  // Hidden series (legend checkboxes) are left out of the drawing and the y-axis scale
+  const current = showCurrent ? currentIn : null;
+  const previous = showPrevious ? previousIn : null;
   const wrap = useRef();
   const W = 1000;
   const H = 280;
@@ -194,7 +199,7 @@ export function ReportChart({ labels, current, previous, format = 'money', curre
   const T = 16;
   const B = 34;
   const n = labels.length;
-  const max = niceMax(Math.max(0, ...current, ...(previous || [])));
+  const max = niceMax(Math.max(0, ...(current || []), ...(previous || [])));
   const x = (i) => (n <= 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (n - 1));
   const y = (v) => T + (1 - Number(v || 0) / max) * (H - T - B);
   const path = (vals) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
@@ -218,14 +223,14 @@ export function ReportChart({ labels, current, previous, format = 'money', curre
         ))}
         {type === 'bar' ? labels.map((_, i) => (
           <g key={i}>
-            {previous && <rect x={x(i) - bw} y={y(previous[i])} width={bw} height={H - B - y(previous[i])} fill="#ec4899" opacity="0.8" />}
-            <rect x={previous ? x(i) : x(i) - bw / 2} y={y(current[i])} width={bw} height={H - B - y(current[i])} fill="#4f46e5" />
+            {previous && <rect x={current ? x(i) - bw : x(i) - bw / 2} y={y(previous[i])} width={bw} height={H - B - y(previous[i])} fill="#ec4899" opacity="0.8" />}
+            {current && <rect x={previous ? x(i) : x(i) - bw / 2} y={y(current[i])} width={bw} height={H - B - y(current[i])} fill="#4f46e5" />}
           </g>
         )) : (
           <>
             {previous && <path className="draw" pathLength="1" d={path(previous)} fill="none" stroke="#ec4899" strokeDasharray="0.012 0.008" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-            <path className="draw" pathLength="1" d={path(current)} fill="none" stroke="#4f46e5" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            {n <= 62 && current.map((v, i) => <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#4f46e5" />)}
+            {current && <path className="draw" pathLength="1" d={path(current)} fill="none" stroke="#4f46e5" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+            {current && n <= 62 && current.map((v, i) => <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#4f46e5" />)}
             {previous && n <= 62 && previous.map((v, i) => <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="#ec4899" />)}
           </>
         )}
@@ -237,7 +242,7 @@ export function ReportChart({ labels, current, previous, format = 'money', curre
       {hover !== null && (
         <div className="chart-tip" style={{ left: `${(x(hover) / W) * 100}%`, transform: x(hover) > W * 0.7 ? 'translateX(-105%)' : 'translateX(8px)' }}>
           <strong>{labels[hover]}</strong>
-          <div><span className="dot" style={{ background: '#4f46e5' }} /> {currentLabel}: {fmt[format](current[hover])}</div>
+          {current && <div><span className="dot" style={{ background: '#4f46e5' }} /> {currentLabel}: {fmt[format](current[hover])}</div>}
           {previous && <div><span className="dot" style={{ background: '#ec4899' }} /> {previousLabel}: {fmt[format](previous[hover])}</div>}
         </div>
       )}
@@ -253,6 +258,23 @@ export function ReportTable({
   const [sort, setSort] = useState(defaultSort || { key: columns[0].key, order: 'desc' });
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
+  // Column visibility (the ⋮ menu), remembered per report in this browser; the first column always shows
+  const hiddenKey = `ce_report_hidden_${csvName ? csvName.replace(/_\d{4}-.*$/, '') : title}`;
+  const [hidden, setHidden] = useState(() => { try { return JSON.parse(localStorage.getItem(hiddenKey)) || []; } catch { return []; } });
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef();
+  useEffect(() => {
+    if (!menu) return undefined;
+    const close = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [menu]);
+  const toggleColumn = (key) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    setHidden(next);
+    try { localStorage.setItem(hiddenKey, JSON.stringify(next)); } catch { /* ignore */ }
+  };
+  const shown = columns.filter((c, i) => i === 0 || !hidden.includes(c.key));
   useEffect(() => setPage(1), [rows]);
   const valueOf = (c, r) => (c.value ? c.value(r) : r[c.key]);
   const sorted = useMemo(() => {
@@ -280,7 +302,7 @@ export function ReportTable({
   const goto = (p) => (serverPage ? serverPage.onPage(p) : setPage(p));
   const download = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [columns.map((c) => esc(c.label)).join(','), ...sorted.map((r) => columns.map((c) => esc(c.csv ? c.csv(r) : valueOf(c, r))).join(','))];
+    const lines = [shown.map((c) => esc(c.label)).join(','), ...sorted.map((r) => shown.map((c) => esc(c.csv ? c.csv(r) : valueOf(c, r))).join(','))];
     const blob = new Blob([`﻿${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -292,11 +314,24 @@ export function ReportTable({
     <div className="report-table postbox">
       <div className="postbox-header">
         <span>{title}</span>
-        <button type="button" className="button button-small" onClick={download} disabled={!rows.length} title={serverPage ? 'Downloads the rows on this page' : 'Download all rows as CSV'}>⬇ Download</button>
+        <span className="flex">
+          <button type="button" className="button button-small" onClick={download} disabled={!rows.length} title={serverPage ? 'Downloads the rows on this page' : 'Download all rows as CSV'}>⬇ Download</button>
+          <span className="column-menu" ref={menuRef}>
+            <button type="button" className="button button-small" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Choose which values to display" title="Choose which values to display">⋮</button>
+            {menu && (
+              <div className="column-menu-pop">
+                <div className="muted">Columns:</div>
+                {columns.slice(1).map((c) => (
+                  <label key={c.key}><input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => toggleColumn(c.key)} /> {c.label}</label>
+                ))}
+              </div>
+            )}
+          </span>
+        </span>
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table className="wp-list-table" style={{ border: 0 }}>
-          <thead><tr>{columns.map((c) => (
+          <thead><tr>{shown.map((c) => (
             <th key={c.key} className={`${c.numeric ? 'right' : ''} ${c.sortable === false ? '' : 'sortable'}`} onClick={() => onSort(c)} aria-sort={sort.key === c.key ? (sort.order === 'asc' ? 'ascending' : 'descending') : undefined}
               style={sort.key === c.key ? { background: 'var(--primary-soft)' } : undefined}>
               {sort.key === c.key && c.sortable !== false ? (sort.order === 'asc' ? '▴ ' : '▾ ') : ''}{c.label}
@@ -304,9 +339,9 @@ export function ReportTable({
           ))}</tr></thead>
           <tbody>
             {visible.map((r, i) => (
-              <tr key={r.id || r.key || i}>{columns.map((c) => <td key={c.key} className={c.numeric ? 'right' : ''} style={sort.key === c.key ? { background: 'rgba(0,0,0,.025)' } : undefined}>{c.render ? c.render(r) : c.format ? fmt[c.format](valueOf(c, r)) : valueOf(c, r)}</td>)}</tr>
+              <tr key={r.id || r.key || i}>{shown.map((c) => <td key={c.key} className={c.numeric ? 'right' : ''} style={sort.key === c.key ? { background: 'rgba(0,0,0,.025)' } : undefined}>{c.render ? c.render(r) : c.format ? fmt[c.format](valueOf(c, r)) : valueOf(c, r)}</td>)}</tr>
             ))}
-            {!visible.length && <tr className="empty"><td colSpan={columns.length}>{emptyText}</td></tr>}
+            {!visible.length && <tr className="empty"><td colSpan={shown.length}>{emptyText}</td></tr>}
           </tbody>
         </table>
       </div>

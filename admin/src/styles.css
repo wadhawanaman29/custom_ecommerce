@@ -413,6 +413,12 @@ th.sortable:hover { color: var(--primary); }
 .chart-box .postbox-header { flex-wrap: wrap; gap: 8px; }
 .legend { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--muted); margin-left: 14px; font-size: 13px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.legend-toggle { cursor: pointer; user-select: none; }
+.legend-toggle input { accent-color: var(--c); margin: 0; width: 15px; height: 15px; }
+.legend-toggle strong { color: var(--text, #0f172a); }
+.column-menu { position: relative; }
+.column-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border: 1px solid var(--border-light); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 10px 14px; min-width: 190px; display: grid; gap: 8px; font-weight: 400; }
+.column-menu-pop label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
 .report-chart { position: relative; height: 300px; padding: 0 0 22px 0; }
 .report-chart svg { width: 100%; height: 280px; display: block; }
 .report-chart svg path { transition: d var(--med) var(--ease); }

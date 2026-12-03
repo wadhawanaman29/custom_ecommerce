@@ -43,17 +43,20 @@ async function context(req) {
   const start = new Date(new Date(`${after}T00:00:00Z`).getTime() - offsetMin * 60000);
   const end = new Date(new Date(`${before}T00:00:00Z`).getTime() + 86400000 - offsetMin * 60000);
   if (end <= start) throw badRequest('rest_invalid_param', '"before" must be on or after "after".');
-  return { s, offsetMin, statuses, after, before, start, end };
+  // Which order date the revenue/orders reports use (WooCommerce → Analytics → Settings → Date type)
+  const dateType = await options.getOption('woocommerce_date_type', 'date_paid');
+  const dateCol = { date_created: 'createdAt', date_completed: 'dateCompleted' }[dateType] || 'datePaid';
+  return { s, offsetMin, statuses, after, before, start, end, dateCol };
 }
 const inList = (arr) => arr.map(() => '?').join(',');
-const range = (ctx, alias) => `${alias}.createdAt >= ? AND ${alias}.createdAt < ? AND ${alias}.status NOT IN (${inList(ctx.statuses)})`;
+const range = (ctx, alias) => `${alias}.${ctx.dateCol} >= ? AND ${alias}.${ctx.dateCol} < ? AND ${alias}.status NOT IN (${inList(ctx.statuses)})`;
 const rangeParams = (ctx) => [ctx.start, ctx.end, ...ctx.statuses];
 
 // Daily aggregates from OrderStats + refunds
 async function daily(ctx) {
   const [orders, refunds] = await Promise.all([
     prisma.$queryRawUnsafe(`
-      SELECT DATE(DATE_ADD(s.createdAt, INTERVAL ? MINUTE)) AS d, COUNT(*) AS orders_count,
+      SELECT DATE(DATE_ADD(s.${ctx.dateCol}, INTERVAL ? MINUTE)) AS d, COUNT(*) AS orders_count,
         SUM(s.netTotal) AS net_total, SUM(s.discountTotal) AS coupons, SUM(s.taxTotal) AS taxes, SUM(s.shippingTotal) AS shipping,
         SUM(s.numItemsSold) AS items, SUM(CASE WHEN s.discountTotal > 0 THEN 1 ELSE 0 END) AS discounted_orders,
         SUM(CASE WHEN s.returningCustomer = 0 THEN 1 ELSE 0 END) AS new_customers
@@ -61,7 +64,7 @@ async function daily(ctx) {
       WHERE ${range(ctx, 's')}
       GROUP BY d`, ctx.offsetMin, ...rangeParams(ctx)),
     prisma.$queryRawUnsafe(`
-      SELECT DATE(DATE_ADD(r.createdAt, INTERVAL ? MINUTE)) AS d, SUM(r.amount) AS refunds
+      SELECT DATE(DATE_ADD(r.createdAt, INTERVAL ? MINUTE)) AS d, SUM(r.amount) AS refunds, SUM(r.shippingTotal) AS refund_shipping, SUM(r.taxTotal) AS refund_tax
       FROM OrderRefund r JOIN OrderStats s ON s.orderId = r.orderId
       WHERE r.createdAt >= ? AND r.createdAt < ? AND s.status NOT IN (${inList(ctx.statuses)})
       GROUP BY d`, ctx.offsetMin, ...rangeParams(ctx)),
@@ -79,7 +82,14 @@ async function daily(ctx) {
       items: n(o.items), discounted_orders: n(o.discounted_orders), new_customers: n(o.new_customers),
     });
   }
-  for (const r of refunds) get(r.d).refunds = n(r.refunds);
+  // Like WooCommerce: a return is the refund without its shipping and tax; refunded shipping and tax
+  // come off the shipping and tax totals
+  for (const r of refunds) {
+    const x = get(r.d);
+    x.refunds = n(r.refunds) - n(r.refund_shipping) - n(r.refund_tax);
+    x.shipping -= n(r.refund_shipping);
+    x.taxes -= n(r.refund_tax);
+  }
   return map;
 }
 
@@ -142,8 +152,8 @@ router.get('/orders', ah(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const perPage = Math.min(100, Math.max(1, parseInt(req.query.per_page, 10) || 25));
   const order = req.query.order === 'asc' ? 'asc' : 'desc';
-  const sortMap = { date: { createdAt: order }, order_number: { id: order }, net_total: { total: order }, status: { status: order } };
-  const where = { createdAt: { gte: ctx.start, lt: ctx.end }, status: { notIn: ctx.statuses } };
+  const sortMap = { date: { [ctx.dateCol]: order }, order_number: { id: order }, net_total: { total: order }, status: { status: order } };
+  const where = { [ctx.dateCol]: { gte: ctx.start, lt: ctx.end }, status: { notIn: ctx.statuses } };
   if (req.query.status && req.query.status !== 'all') where.status = String(req.query.status);
   const { countOf } = require('../lib/cache');
   const [total, rows] = await Promise.all([

@@ -440,6 +440,8 @@ model OrderRefund {
   refundedBy Int      @default(0)
   refundedPayment Boolean @default(false)
   lineItems  Json?
+  shippingTotal Decimal @default(0) @db.Decimal(19, 4) // refunded shipping (positive), like WC _order_shipping
+  taxTotal      Decimal @default(0) @db.Decimal(19, 4) // refunded tax incl. shipping tax
   createdAt  DateTime @default(now())
 
   @@index([orderId])
@@ -455,6 +457,8 @@ model OrderStats {
   order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   status            String   @db.VarChar(30)
   createdAt         DateTime
+  datePaid          DateTime? // analytics can date orders by paid/completed date (WC woocommerce_date_type)
+  dateCompleted     DateTime?
   customerId        Int?
   numItemsSold      Int      @default(0)
   netTotal          Decimal  @default(0) @db.Decimal(19, 4) // total − tax − shipping
@@ -465,6 +469,8 @@ model OrderStats {
   returningCustomer Boolean  @default(false)
 
   @@index([status, createdAt])
+  @@index([status, datePaid])
+  @@index([status, dateCompleted])
   @@index([createdAt])
   @@index([customerId])
 }
