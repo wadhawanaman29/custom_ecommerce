@@ -150,7 +150,7 @@ function ImageValue({ value, onChange, multiple, accept }) {
 const normId = (v) => (typeof v === 'object' && v ? v.term_id || v.ID || v.id : v);
 
 // Multi-select like ACF's select2: picked items as removable tags, type to search the rest
-function TagSelect({ options, value, onChange, placeholder = 'Select' }) {
+export function TagSelect({ options, value, onChange, placeholder = 'Select' }) {
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const vals = (Array.isArray(value) ? value : value ? [value] : []).map(normId);
@@ -492,7 +492,15 @@ function locationRule(r, ctx) {
     case 'post_type': actual = ctx.post_type; break;
     case 'post': case 'page': if (!post) return false; actual = ctx.id === undefined || ctx.id === null ? '' : String(ctx.id); break;
     case 'post_status': if (!post) return false; actual = ctx.status || 'draft'; break;
+    case 'page_parent': if (!post) return false; actual = Number(ctx.parent) ? String(ctx.parent) : ''; break;
     case 'page_template': case 'post_template': if (!post) return false; actual = ctx.page_template || 'default'; break;
+    case 'page_type': {
+      // front_page / posts_page: the pages chosen in Settings → Reading
+      if (!post) return false;
+      const id = ctx.id === undefined || ctx.id === null ? '' : String(ctx.id);
+      const is = { front_page: !!id && String(ctx.front_page || '') === id, posts_page: !!id && String(ctx.posts_page || '') === id, top_level: !Number(ctx.parent), child: !!Number(ctx.parent) }[r.value] || false;
+      return r.operator === '!=' ? !is : is;
+    }
     case 'post_taxonomy': case 'post_category': {
       if (!post) return false;
       const has = (ctx.terms || []).includes(r.value);

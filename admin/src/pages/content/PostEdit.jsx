@@ -33,6 +33,20 @@ export default function PostEdit({ type }) {
   const [notice, showNotice, closeNotice] = useNotice();
   const [saving, setSaving] = useState(false);
   const { registry } = useContentTypes();
+  // Settings → Reading: which page is the homepage / posts page (for "Page Type" field-group rules)
+  const [reading, setReading] = useState(null);
+  useEffect(() => {
+    if (!isPage) return;
+    api.get(wp('settings')).then((s) => setReading({ front: Number(s.page_on_front) || 0, posts: Number(s.page_for_posts) || 0, show: s.show_on_front })).catch(() => setReading({ front: 0, posts: 0, show: 'posts', denied: true }));
+  }, [isPage]);
+  const isFront = !!(reading && id && reading.show === 'page' && String(reading.front) === String(id));
+  const makeHomepage = async () => {
+    try {
+      await api.post(wp('settings'), { show_on_front: 'page', page_on_front: Number(id) });
+      setReading((r) => ({ ...r, front: Number(id), show: 'page' }));
+      showNotice('success', 'This page is now the homepage (Settings → Reading). Its homepage fields are shown below.');
+    } catch (e) { showNotice('error', e.message); }
+  };
 
   useEffect(() => {
     if (isPage) fetchAll(wp('pages'), { status: 'publish,draft,private', _fields: 'id,title,parent' }).then(setPages).catch(() => {});
@@ -47,7 +61,8 @@ export default function PostEdit({ type }) {
   const catKeys = useMemo(() => (p && !isPage ? (p.categories || []).map((cid) => { const c = cats.find((x) => x.id === cid); return c ? `category:${c.slug}` : null; }).filter(Boolean) : []), [p, cats, isPage]);
   const groups = useMemo(() => groupsFor(registry, {
     post_type: type, id: id || null, status: p ? p.status : null, page_template: p && p.template ? p.template : 'default', terms: catKeys,
-  }), [registry, type, id, p && p.status, p && p.template, catKeys]); // eslint-disable-line react-hooks/exhaustive-deps
+    front_page: reading && reading.show === 'page' ? reading.front : 0, posts_page: reading ? reading.posts : 0, parent: p ? p.parent : 0,
+  }), [registry, type, id, p && p.status, p && p.template, p && p.parent, catKeys, reading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isNew) { setP(blank); setFeatured(null); setPostTags([]); setAcf({}); return; }
@@ -141,6 +156,11 @@ export default function PostEdit({ type }) {
                 {pages.filter((x) => String(x.id) !== String(id)).map((x) => <option key={x.id} value={x.id}>{decodeHtml(x.title.rendered)}</option>)}</select></div>
               <div className="field"><label>Template</label><input type="text" value={p.template} onChange={(e) => set({ template: e.target.value })} placeholder="Default template" /></div>
               <div className="field"><label>Order</label><input type="number" value={p.menu_order} onChange={(e) => set({ menu_order: Number(e.target.value) })} /></div>
+              {!isNew && reading && !reading.denied && (isFront
+                ? <p className="description" style={{ margin: 0 }}>✓ This page is the <strong>homepage</strong> (Settings → Reading).</p>
+                : (
+                  <label className="inline"><input type="checkbox" checked={false} onChange={() => { if (window.confirm('Make this page the site homepage? The storefront will read its homepage content from this page.')) makeHomepage(); }} /> Use as homepage</label>
+                ))}
             </Postbox>
           )}
           {!isPage && <Postbox title="Categories"><TermChecklist terms={cats} value={p.categories} onChange={(categories) => set({ categories })} /></Postbox>}

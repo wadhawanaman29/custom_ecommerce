@@ -513,3 +513,14 @@ input:not([type]) { border: 1px solid var(--input-border); border-radius: 10px; 
 .report-chart rect { transform-origin: bottom; transform-box: fill-box; animation: grow .45s var(--ease) both; }
 .report-chart circle { animation: fade .3s ease .45s both; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* Field group location editor */
+.location-editor h3 { margin: 0 0 4px; font-size: 14px; }
+.location-editor .tag-select { max-width: 100%; }
+.location-group { margin-bottom: 10px; }
+.location-or { font-weight: 600; color: #646970; margin: 6px 0; text-transform: uppercase; font-size: 11px; }
+.location-rules { width: 100%; border-collapse: collapse; background: #f6f7f7; border: 1px solid #dcdcde; }
+.location-rules td { padding: 6px; vertical-align: middle; }
+.location-rules select, .location-rules input[type=text] { width: 100%; }
+.location-rules .location-actions { white-space: nowrap; width: 1%; }
+.location-rules .location-actions .button-link-delete { margin-left: 6px; font-size: 18px; line-height: 1; background: none; border: 0; cursor: pointer; }

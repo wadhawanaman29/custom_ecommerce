@@ -3,12 +3,23 @@ import { Link } from 'react-router-dom';
 import { api, custom } from '../../api';
 import { useNotice } from '../../hooks';
 import { useContentTypes } from '../../contentTypes';
+import LocationEditor, { splitLocation } from '../../components/LocationEditor';
 import {
   Loading, Modal, Notice, PageHeader, Postbox,
 } from '../../components/ui';
 
 const countFields = (fields) => (fields || []).reduce((n, f) => n + 1 + countFields(f.sub_fields) + (f.layouts || []).reduce((m, l) => m + countFields(l.sub_fields), 0), 0);
-const describeLocation = (loc) => (loc || []).map((and) => (and || []).map((r) => `${r.param.replace('_', ' ')} ${r.operator} ${r.value}`).join(' and ')).join(' or ');
+const describeRules = (rules) => rules.map((and) => (and || []).map((r) => `${r.param.replace('_', ' ')} ${r.operator} ${r.value}`).join(' and ')).join(' or ');
+function LocationCell({ location }) {
+  const { pages, rules } = splitLocation(location);
+  return (
+    <>
+      {pages.length > 0 && <div>{pages.length === 1 ? '1 page' : `${pages.length} pages`}</div>}
+      {rules.length > 0 && <div className="muted">{describeRules(rules)}</div>}
+      {!pages.length && !rules.length && <span className="muted">Nowhere</span>}
+    </>
+  );
+}
 
 // Tools → Content Types: CPT UI + ACF equivalent (post types, taxonomies, field groups)
 export default function ContentTypes() {
@@ -17,6 +28,7 @@ export default function ContentTypes() {
   const [paste, setPaste] = useState(null); // { kind: 'acf'|'cptui', text }
   const [json, setJson] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [loc, setLoc] = useState(null); // { key, title, location }
   if (!registry) return <Loading />;
 
   const importPaste = async () => {
@@ -39,6 +51,15 @@ export default function ContentTypes() {
       setJson(null);
       await reload();
     } catch (e) { showNotice('error', (e.data && e.data.data && e.data.data.errors ? e.data.data.errors.join('<br>') : e.message)); } finally { setBusy(false); }
+  };
+  const saveLocation = async () => {
+    setBusy(true);
+    try {
+      await api.put(custom('admin/content-types'), { field_groups: registry.field_groups.map((g) => (g.key === loc.key ? { ...g, location: loc.location } : g)) });
+      showNotice('success', `Location saved for “${loc.title}”.`);
+      setLoc(null);
+      await reload();
+    } catch (e) { showNotice('error', e.message); } finally { setBusy(false); }
   };
   const loadFile = (e) => {
     const f = e.target.files[0];
@@ -78,10 +99,16 @@ export default function ContentTypes() {
         <table className="wp-list-table"><thead><tr><th>Title</th><th>Key</th><th>Location</th><th>Fields</th><th>Status</th></tr></thead>
           <tbody>{registry.field_groups.map((g) => (
             <tr key={g.key}><td><strong>{g.title}</strong><div className="muted">{(g.fields || []).map((f) => f.name).filter(Boolean).join(', ')}</div></td>
-              <td><code>{g.key}</code></td><td>{describeLocation(g.location)}</td><td>{countFields(g.fields)}</td><td>{g.active === false ? 'Inactive' : 'Active'}</td></tr>
+              <td><code>{g.key}</code></td><td><LocationCell location={g.location} /><div><button type="button" className="button-link" onClick={() => setLoc({ key: g.key, title: g.title, location: g.location || [] })}>Edit location</button></div></td><td>{countFields(g.fields)}</td><td>{g.active === false ? 'Inactive' : 'Active'}</td></tr>
           ))}{!registry.field_groups.length && <tr className="empty"><td colSpan={5}>None</td></tr>}</tbody></table>
       </Postbox>
 
+      {loc && (
+        <Modal title={`Location: ${loc.title}`} width={760} onClose={() => setLoc(null)}
+          footer={<><button type="button" className="button" onClick={() => setLoc(null)}>Cancel</button><button type="button" className="button button-primary" disabled={busy} onClick={saveLocation}>{busy ? 'Saving…' : 'Save'}</button></>}>
+          <LocationEditor location={loc.location} registry={registry} onChange={(location) => setLoc({ ...loc, location })} />
+        </Modal>
+      )}
       {paste && (
         <Modal title={paste.kind === 'acf' ? 'Import ACF field groups' : 'Import CPT UI post types / taxonomies'} onClose={() => setPaste(null)}
           footer={<><button type="button" className="button" onClick={() => setPaste(null)}>Cancel</button><button type="button" className="button button-primary" disabled={!paste.text.trim() || busy} onClick={importPaste}>{busy ? 'Importing…' : 'Import'}</button></>}>

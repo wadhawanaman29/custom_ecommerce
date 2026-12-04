@@ -164,9 +164,10 @@ const CODE_REGISTERED = {
 };
 
 async function getRegistry() {
-  const [types, taxonomies, groups] = await Promise.all([
+  const [types, taxonomies, rawGroups] = await Promise.all([
     options.getOption('content_types', null), options.getOption('content_taxonomies', null), options.getOption('field_groups', null),
   ]);
+  const groups = rawGroups;
   return {
     types: Array.isArray(types) ? types : DEFAULTS.types,
     taxonomies: Array.isArray(taxonomies) ? taxonomies : DEFAULTS.taxonomies,
@@ -237,6 +238,19 @@ async function saveRegistry(reg) {
 
 // ACF location rule against the screen being edited. ctx: { post_type, id, status, terms: ['tax:slug'],
 // page_template, taxonomy, user_form }. A rule about another kind of screen (or an unknown rule) never matches.
+// ACF "Page Type" values. ctx.front_page / ctx.posts_page are the Settings → Reading page IDs, ctx.parent the page's parent
+function pageTypeIs(value, ctx) {
+  const id = ctx.id === undefined || ctx.id === null ? null : String(ctx.id);
+  switch (value) {
+    case 'front_page': return !!id && String(ctx.front_page || '') === id;
+    case 'posts_page': return !!id && String(ctx.posts_page || '') === id;
+    case 'top_level': return !Number(ctx.parent);
+    case 'child': return !!Number(ctx.parent);
+    case 'parent': return !!ctx.has_children;
+    default: return false;
+  }
+}
+
 function ruleMatches(r, ctx) {
   const post = !!ctx.post_type;
   let actual;
@@ -244,7 +258,13 @@ function ruleMatches(r, ctx) {
     case 'post_type': actual = ctx.post_type; break;
     case 'post': case 'page': if (!post) return false; actual = ctx.id === undefined || ctx.id === null ? '' : String(ctx.id); break;
     case 'post_status': if (!post) return false; actual = ctx.status || 'draft'; break;
+    case 'page_parent': if (!post) return false; actual = Number(ctx.parent) ? String(ctx.parent) : ''; break;
     case 'page_template': case 'post_template': if (!post) return false; actual = ctx.page_template || 'default'; break;
+    case 'page_type': {
+      if (!post) return false;
+      const is = pageTypeIs(r.value, ctx);
+      return r.operator === '!=' ? !is : is;
+    }
     case 'post_taxonomy': case 'post_category': {
       if (!post) return false;
       const has = (ctx.terms || []).includes(r.value);
