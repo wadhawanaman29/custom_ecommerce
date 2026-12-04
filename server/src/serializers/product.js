@@ -123,7 +123,7 @@ function serializeProduct(p, s, extra = {}) {
   const min = varPrices.length ? Math.min(...varPrices) : null;
   const max = varPrices.length ? Math.max(...varPrices) : null;
   const onSale = isVariable ? vars.some((v) => isOnSale(v, now)) : isOnSale(p, now);
-  const priceVal = isVariable ? (min === null ? '' : price(min)) : price(p.price);
+  const priceVal = isVariable ? (min === null ? '' : price(min)) : price(p.price, p.priceText);
   const shippingRequired = !p.virtual;
 
   return {
@@ -140,8 +140,8 @@ function serializeProduct(p, s, extra = {}) {
     short_description: p.shortDescription,
     sku: p.sku || '',
     price: priceVal,
-    regular_price: isVariable ? '' : price(p.regularPrice),
-    sale_price: isVariable ? '' : (onSale || p.salePrice !== null ? price(p.salePrice) : ''),
+    regular_price: isVariable ? '' : price(p.regularPrice, p.regularPriceText),
+    sale_price: isVariable ? '' : (onSale || p.salePrice !== null ? price(p.salePrice, p.salePriceText) : ''),
     ...saleDates(p, s),
     price_html: priceHtml({ type: p.type, price: p.price, regularPrice: p.regularPrice, onSale, min, max }, s),
     on_sale: onSale,

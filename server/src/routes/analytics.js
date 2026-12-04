@@ -49,7 +49,13 @@ async function context(req) {
   return { s, offsetMin, statuses, after, before, start, end, dateCol };
 }
 const inList = (arr) => arr.map(() => '?').join(',');
-const range = (ctx, alias) => `${alias}.${ctx.dateCol} >= ? AND ${alias}.${ctx.dateCol} < ? AND ${alias}.status NOT IN (${inList(ctx.statuses)})`;
+// OrderStats (alias "s") has every date column. The product/coupon lookup tables only have createdAt, so for
+// paid/completed dating they take the date from the order's OrderStats row (as the old store's reports do).
+const range = (ctx, alias) => {
+  const status = `${alias}.status NOT IN (${inList(ctx.statuses)})`;
+  if (alias === 's' || ctx.dateCol === 'createdAt') return `${alias}.${ctx.dateCol} >= ? AND ${alias}.${ctx.dateCol} < ? AND ${status}`;
+  return `${alias}.orderId IN (SELECT os.orderId FROM OrderStats os WHERE os.${ctx.dateCol} >= ? AND os.${ctx.dateCol} < ?) AND ${status}`;
+};
 const rangeParams = (ctx) => [ctx.start, ctx.end, ...ctx.statuses];
 
 // Daily aggregates from OrderStats + refunds
@@ -274,7 +280,7 @@ router.get('/taxes', ah(async (req, res) => {
   const rows = await prisma.$queryRawUnsafe(`
     SELECT oi.rateCode AS tax_code, oi.rateId AS tax_rate_id, MAX(oi.ratePercent) AS rate, SUM(oi.total) AS order_tax,
       SUM(oi.shippingTaxTotal) AS shipping_tax, COUNT(DISTINCT oi.orderId) AS orders_count
-    FROM OrderStats s JOIN OrderItem oi ON oi.orderId = s.orderId AND oi.type = 'tax'
+    FROM OrderStats s STRAIGHT_JOIN OrderItem oi ON oi.orderId = s.orderId AND oi.type = 'tax' -- start from the orders in range, not every tax line
     WHERE ${range(ctx, 's')}
     GROUP BY oi.rateCode, oi.rateId`, ...rangeParams(ctx));
   const out = rows.map((r) => ({ tax_rate_id: Number(r.tax_rate_id) || 0, tax_code: r.tax_code, rate: n(r.rate), order_tax: r2(r.order_tax), shipping_tax: r2(r.shipping_tax), total_tax: r2(n(r.order_tax) + n(r.shipping_tax)), orders_count: Number(r.orders_count) }));

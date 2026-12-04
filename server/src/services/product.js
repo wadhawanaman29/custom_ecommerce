@@ -31,6 +31,10 @@ async function scalarData(body, existing, s) {
   set('catalog_visibility', 'catalogVisibility', String);
   set('regular_price', 'regularPrice', dec);
   set('sale_price', 'salePrice', dec);
+  // the price as typed ("12.50"), returned unchanged like the old store does
+  const asTyped = (v) => (v === '' || v === null || v === undefined ? null : String(v).trim().slice(0, 32));
+  set('regular_price', 'regularPriceText', asTyped);
+  set('sale_price', 'salePriceText', asTyped);
   set('virtual', 'virtual', bool);
   set('downloadable', 'downloadable', bool);
   set('downloads', 'downloads', (v) => (Array.isArray(v) ? v.map((x, i) => ({ id: x.id || `${Date.now()}-${i}`, name: x.name || '', file: x.file || '' })) : []));
@@ -112,6 +116,7 @@ async function scalarData(body, existing, s) {
   const sale = merged.salePrice ?? null;
   const onSale = sale !== null && isOnSale({ ...merged, salePrice: sale, regularPrice: regular });
   d.price = onSale ? sale : regular;
+  d.priceText = (onSale ? merged.salePriceText : merged.regularPriceText) ?? null;
 
   // ── Derived: stock status (WC: managed stock decides the status) ──
   if (merged.manageStock && (s.manageStock)) {
