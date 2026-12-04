@@ -71,7 +71,10 @@ router.get('/', cached(), ah(async (req, res) => {
 }));
 
 // multipart/form-data with "file", or raw binary body with Content-Disposition (WP REST style)
-router.post('/', can('upload_files'), upload.single('file'), express.raw({ type: () => true, limit: `${config.maxUploadMb}mb` }), ah(async (req, res) => {
+// Raw body only when the request is not multipart (multer has already read a multipart body)
+const rawBody = express.raw({ type: () => true, limit: `${config.maxUploadMb}mb` });
+const rawUnlessMultipart = (req, res, next) => (req.file || req.is('multipart/form-data') ? next() : rawBody(req, res, next));
+router.post('/', can('upload_files'), upload.single('file'), rawUnlessMultipart, ah(async (req, res) => {
   let buffer;
   let name;
   let mime;

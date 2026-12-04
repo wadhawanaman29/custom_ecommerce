@@ -47,10 +47,25 @@ function parseWpDate(value, isGmt, gmtOffsetHours = 0) {
 
 const bool = (v) => v === true || v === 'true' || v === 1 || v === '1' || v === 'yes';
 
+// Files uploaded on this server live in uploads/ and are served from here; everything else (imported from
+// the old site) stays on MEDIA_BASE_URL. Existence is cached: found files for good, missing ones for a minute.
+const localFiles = new Map();
+function isLocalFile(rel) {
+  const hit = localFiles.get(rel);
+  if (hit === true || (hit && hit > Date.now())) return hit === true;
+  const file = require('path').join(config.uploadsDir, rel);
+  const found = file.startsWith(config.uploadsDir) && require('fs').existsSync(file);
+  if (localFiles.size > 100000) localFiles.clear();
+  localFiles.set(rel, found || Date.now() + 60000);
+  return found;
+}
+
 function mediaUrl(path) {
   if (!path) return '';
   if (/^https?:\/\//i.test(path)) return path;
-  return `${config.mediaBaseUrl || `${config.siteUrl}/wp-content/uploads`}/${path.replace(/^\/+/, '')}`;
+  const rel = path.replace(/^\/+/, '');
+  if (!config.mediaBaseUrl || isLocalFile(rel)) return `${config.siteUrl}/wp-content/uploads/${rel}`;
+  return `${config.mediaBaseUrl}/${rel}`;
 }
 
 // meta_data in WC format: [{ id, key, value }]

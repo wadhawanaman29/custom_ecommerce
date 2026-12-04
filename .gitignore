@@ -26,3 +26,7 @@ Thumbs.db
 
 # Production DB dumps (customer data, large)
 /s3-backups/
+
+# Local downloads
+*.zip
+/Frontend Menu/
