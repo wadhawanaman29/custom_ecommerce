@@ -8,7 +8,7 @@ const { ah, intParam, ApiError, badRequest } = require('../../lib/http');
 const { parseCollection, setPaginationHeaders, idList } = require('../../lib/pagination');
 const { bool, wpDate, wpDateGmt } = require('../../lib/format');
 const { uniqueSlug } = require('../../lib/slug');
-const { store } = require('../../lib/options');
+const { store, getOption, setOption } = require('../../lib/options');
 const { cached } = require('../../lib/cache');
 const { runBatch } = require('../../lib/batch');
 const { can, publicRead } = require('../../middleware/auth');
@@ -259,9 +259,37 @@ attributes.delete('/:id(\\d+)', can('manage_woocommerce'), ah(async (req, res) =
 async function termCount(attr, term) {
   return prisma.product.count({ where: { ...publishedOnly, attributes: { some: { attributeId: attr.id, options: { array_contains: [term.name] } } } } });
 }
-const termOut = async (attr, t, withCount = true) => ({
+// Yoast SEO data for a term lives in the wpseo_taxonomy_meta option: { pa_<slug>: { <termId>: { wpseo_* } } }
+const SEO_FIELDS = { title: 'wpseo_title', description: 'wpseo_desc', focus_keyword: 'wpseo_focuskw' };
+const seoTermOut = (tm, attr, t) => {
+  const own = ((tm && tm[`pa_${attr.slug}`]) || {})[t.id] || {};
+  const score = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
+  return {
+    title: own.wpseo_title || '', description: own.wpseo_desc || '', focus_keyword: own.wpseo_focuskw || '',
+    score: score(own.wpseo_linkdex), readability: score(own.wpseo_content_score),
+  };
+};
+async function saveTermSeo(attr, termId, seo) {
+  if (!seo || typeof seo !== 'object') return;
+  const tm = { ...((await getOption('wpseo_taxonomy_meta', {})) || {}) };
+  const tax = `pa_${attr.slug}`;
+  const own = { ...((tm[tax] || {})[termId] || {}) };
+  for (const [k, key] of Object.entries(SEO_FIELDS)) {
+    if (!has(seo, k)) continue;
+    const v = String(seo[k] ?? '').trim();
+    if (v) own[key] = v; else delete own[key];
+  }
+  tm[tax] = { ...(tm[tax] || {}), [termId]: own };
+  await setOption('wpseo_taxonomy_meta', tm);
+}
+const acfOf = (t) => (Array.isArray(t.meta)
+  ? Object.fromEntries(t.meta.filter((m) => m.key && m.key.startsWith('acf:')).map((m) => [m.key.slice(4), m.value])) : {});
+const termOut = async (attr, t, withCount = true, tm) => ({
   id: t.id, name: t.name, slug: t.slug, description: t.description, menu_order: t.menuOrder,
   count: withCount ? await termCount(attr, t) : 0,
+  // ACF term fields (e.g. pa_manufacturer brand_image, faq_section), like the "ACF to REST API" plugin
+  acf: acfOf(t),
+  seo: seoTermOut(tm || (await getOption('wpseo_taxonomy_meta', {})), attr, t),
   _links: { self: [{ href: `${API}/products/attributes/${attr.id}/terms/${t.id}` }], collection: [{ href: `${API}/products/attributes/${attr.id}/terms` }] },
 });
 const findTerm = async (attr, id) => {
@@ -278,6 +306,7 @@ async function saveTerm(attr, body, existing) {
   if (!existing || has(body, 'slug')) {
     d.slug = await uniqueSlug(body.slug || d.name, async (slug) => !!(await prisma.attributeTerm.findFirst({ where: { attributeId: attr.id, slug, NOT: existing ? { id: existing.id } : undefined } })));
   }
+  if (has(body, 'acf') && body.acf && typeof body.acf === 'object') d.meta = require('../../lib/product-extras').acfMerge(existing?.meta, body.acf);
   // Renaming a term must rename it inside product attribute options too
   if (existing && d.name && d.name !== existing.name) {
     const rows = await prisma.productAttribute.findMany({ where: { attributeId: attr.id, options: { array_contains: [existing.name] } } });
@@ -285,9 +314,11 @@ async function saveTerm(attr, body, existing) {
       await prisma.productAttribute.update({ where: { id: r.id }, data: { options: r.options.map((o) => (o === existing.name ? d.name : o)) } });
     }
   }
-  return existing
-    ? prisma.attributeTerm.update({ where: { id: existing.id }, data: d })
-    : prisma.attributeTerm.create({ data: { description: '', ...d, attributeId: attr.id } });
+  const saved = existing
+    ? await prisma.attributeTerm.update({ where: { id: existing.id }, data: d })
+    : await prisma.attributeTerm.create({ data: { description: '', ...d, attributeId: attr.id } });
+  if (has(body, 'seo')) await saveTermSeo(attr, saved.id, body.seo);
+  return saved;
 }
 
 attributes.get('/:aid(\\d+)/terms', publicRead('read'), cached(), ah(async (req, res) => {
@@ -296,14 +327,15 @@ attributes.get('/:aid(\\d+)/terms', publicRead('read'), cached(), ah(async (req,
   const where = { attributeId: attr.id };
   if (c.include) where.id = { in: c.include };
   if (c.exclude) where.id = { ...(where.id || {}), notIn: c.exclude };
-  if (c.search) where.name = { contains: c.search };
+  if (c.search) where.OR = [{ name: { contains: c.search } }, { slug: { contains: c.search } }];
   if (req.query.slug) where.slug = String(req.query.slug);
   const orderBy = c.orderby === 'id' ? { id: c.order } : c.orderby === 'slug' ? { slug: c.order } : (c.orderby === 'name' || attr.orderBy === 'name') ? { name: c.order } : [{ menuOrder: c.order }, { name: 'asc' }];
   const [total, rows] = await Promise.all([
     prisma.attributeTerm.count({ where }),
     prisma.attributeTerm.findMany({ where, orderBy, skip: c.skip, take: c.take }),
   ]);
-  let out = await Promise.all(rows.map((t) => termOut(attr, t)));
+  const tm = await getOption('wpseo_taxonomy_meta', {});
+  let out = await Promise.all(rows.map((t) => termOut(attr, t, true, tm)));
   if (bool(req.query.hide_empty)) out = out.filter((t) => t.count > 0);
   setPaginationHeaders(req, res, total, c);
   res.json(out);
