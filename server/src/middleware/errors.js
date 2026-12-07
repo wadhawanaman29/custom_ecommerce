@@ -1,4 +1,5 @@
 const { ApiError } = require('../lib/http');
+const config = require('../config');
 
 function notFoundRoute(req, res) {
   res.status(404).json({ code: 'rest_no_route', message: 'No route was found matching the URL and request method.', data: { status: 404 } });
@@ -20,8 +21,14 @@ function errorHandler(err, req, res, next) {
   if (err.code === 'P2025') {
     return res.status(404).json({ code: 'rest_invalid_id', message: 'Invalid ID.', data: { status: 404 } });
   }
-  console.error(err);
-  return res.status(500).json({ code: 'internal_server_error', message: 'There has been a critical error.', data: { status: 500 } });
+  console.error(`[${req.method} ${req.originalUrl}]`, err);
+  const data = { status: 500 };
+  if (config.debugErrors) {
+    data.error = err && err.message;
+    data.stack = err && err.stack ? String(err.stack).split('\n').map((l) => l.trim()) : undefined;
+  }
+  const message = config.debugErrors && err && err.message ? err.message : 'There has been a critical error.';
+  return res.status(500).json({ code: 'internal_server_error', message, data });
 }
 
 module.exports = { notFoundRoute, errorHandler };

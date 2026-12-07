@@ -20,5 +20,7 @@ module.exports = {
   // WordPress uploads (or a CDN) while the files have not been copied here yet.
   mediaBaseUrl: (process.env.MEDIA_BASE_URL || '').replace(/\/$/, ''),
   uploadsDir: require('path').resolve(__dirname, '..', 'uploads'),
+  // Show the real error message + stack in 500 API responses (local debugging only; keep off in production)
+  debugErrors: bool(process.env.DEBUG_ERRORS, false),
   maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '20', 10),
 };
