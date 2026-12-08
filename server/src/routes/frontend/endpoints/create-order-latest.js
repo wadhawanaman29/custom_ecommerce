@@ -1,9 +1,3 @@
-// create-order-api-latest.php — checkout: POST /create-order-latest/
-// { isUserLogin, _auht_token | checkoutMethod (guest|register), otherFields{email,password}, billing, shipping,
-//   shippingSameAsBilling, cartProductInfo[{id,qty}], paymentMethod (braintree=PayWay card|paypal|afterpay),
-//   shippingMethod, coupon, gift[], protection{}, redeemRequested, userPublicIp, klaviyoOptIn,
-//   nonceFromTheClientBT, showClickToCollect, collectFromWarehouse, freeShippingViaCoupon }
-// Creates a pending WooCommerce-style order (services/order.saveOrder) and starts the payment.
 const prisma = require('../../../db');
 const { store } = require('../../../lib/options');
 const orderSvc = require('../../../services/order');
@@ -367,40 +361,66 @@ async function createOrderLatest(req, data) {
   } else if (paymentMethod === 'paypal') {
     const order = await O.loadOrder(orderId);
     const b = order.billing || {};
-    const sh = order.shipping || {};
     const requestId = O.uniqid('wavy-paypal-');
+    const isPayLater = data.isPayLater === true;
+
+    // Base body (works for both the JS SDK popup / Pay in 4 and the redirect flow)
     const ppBody = {
       intent: 'CAPTURE',
-      purchase_units: [{ reference_id: order.id, amount: { value: orderInfo.total, currency_code: 'AUD' } }],
-      application_context: {
-        cancel_url: `${FRONTEND_APP_URL}order-status/?pstatus=payment-declined&source=paypal`,
-        return_url: `${FRONTEND_APP_URL}order-status/?pstatus=payment-processing&source=paypal`,
-      },
-      payment_method: { payee_preferred: 'UNRESTRICTED', payer_selected: 'PAYPAL' },
-      payer: {
-        name: { given_name: b.first_name || '', surname: b.last_name || '' },
-        email_address: b.email || '',
-        address: {
-          country_code: sh.country || b.country || '',
-          address_line_1: sh.address_1 || b.address_1 || '',
-          address_line_2: sh.address_2 || b.address_2 || '',
-          postal_code: sh.postcode || b.postcode || '',
-        },
-      },
-      payment_source: { paypal: { attributes: { customer: { id: 'wps_paypal_0' } } } },
+      purchase_units: [{
+        reference_id: String(order.id),
+        custom_id: String(order.id),
+        amount: { value: String(orderInfo.total), currency_code: 'AUD' },
+      }],
     };
+
+    // Redirect flow only. The SDK popup flow must NOT send payment_source / return urls.
+    if (!isPayLater) {
+      ppBody.payment_source = {
+        paypal: {
+          email_address: b.email || '',
+          name: { given_name: b.first_name || '', surname: b.last_name || '' },
+          experience_context: {
+            return_url: `${FRONTEND_APP_URL}order-status/?pstatus=payment-processing&source=paypal`,
+            cancel_url: `${FRONTEND_APP_URL}order-status/?pstatus=payment-declined&source=paypal`,
+            user_action: 'PAY_NOW',
+            shipping_preference: 'NO_SHIPPING',
+            landing_page: 'LOGIN',
+          },
+        },
+      };
+    }
+
     let token = null;
+    let ppError = '';
     try {
       const r = await gateway('paypal').createOrder(ppBody, requestId);
+      console.log('[paypal] createOrder result:', JSON.stringify(r, null, 2));
       if (r.result !== 'error') {
-        await O.updateOrderMeta(orderId, { wps_paypal_request_id: requestId });
         token = r.response && r.response.id !== undefined ? r.response.id : null;
+        if (!token) ppError = JSON.stringify(r.response || null);
+      } else {
+        ppError = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || null);
       }
     } catch (e) {
-      // wp_remote_post() WP_Error: no body → no id
-      await O.updateOrderMeta(orderId, { wps_paypal_request_id: requestId });
+      ppError = e.message;
+      console.error('[paypal] createOrder failed:', e.message, e.status, JSON.stringify(e.body || e.response || null));
     }
+
+    await O.updateOrderMeta(orderId, { wps_paypal_request_id: requestId });
+    await O.setOrderProps(orderId, { paymentMethod: 'paypal', paymentMethodTitle: isPayLater ? 'PayPal Pay in 4' : 'PayPal' });
+
+    if (!token) {
+      await O.addOrderNote(orderId, `PayPal payment failed.${ppError}`);
+      await O.updateStatus(orderId, 'failed');
+      orderInfo = await O.orderDataById(orderId);
+      orderInfo.err_message = 'Something went wrong with PayPal. Please try again.';
+      error(orderInfo);
+    }
+
+    orderInfo = await O.orderDataById(orderId);
     orderInfo.payPalApproveToken = token;
+    orderInfo.orderID = token; // alias: PayPal order id for the SDK createOrder callback
   } else if (paymentMethod === 'afterpay') {
     const bd = billingData || {};
     const sd = shippingData || {};
@@ -436,6 +456,11 @@ async function createOrderLatest(req, data) {
   success(orderInfo);
 }
 
+async function createOrderPaypalCustom(req, data) {
+  return createOrderLatest(req, { ...data, paymentMethod: 'paypal', isPayLater: true });
+}
+
 module.exports = [
   { path: '/create-order-latest/', methods: ['POST'], handler: createOrderLatest },
+  { path: '/create-order-paypal-custom/', methods: ['POST'], handler: createOrderPaypalCustom },
 ];

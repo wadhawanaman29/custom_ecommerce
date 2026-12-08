@@ -1,4 +1,3 @@
-// home-page-info-api.php — home page sections: POST /home-page-info/ { get_home_page_info }
 const prisma = require('../../../db');
 const acf = require('../lib/acf');
 const media = require('../lib/media');
@@ -8,7 +7,6 @@ const { htmlDecode, avatarUrl } = require('../lib/wp');
 const { phpTrueString } = require('../lib/menus');
 const { frontPage, mainBanners, naturopathsPick } = require('../lib/home');
 
-// htmlspecialchars_decode (PHP 8.1 default flags: ENT_QUOTES)
 const specialDecode = (s) => (s === null || s === undefined ? s : String(s)
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
   .replace(/&#0*39;/g, "'").replace(/&amp;/g, '&'));
@@ -119,6 +117,7 @@ function categoryTabs(rows) {
 }
 
 async function homePageInfo(req, data) {
+  data = { ...(req.query || {}), ...(data || {}) }; // GET ?get_home_page_info=true + POST body, dono chalenge
   if (data.get_home_page_info === undefined || !phpTrueString(data.get_home_page_info)) {
     error({ message: 'Missing Parameter' });
   }
@@ -156,5 +155,5 @@ async function homePageInfo(req, data) {
 }
 
 module.exports = [
-  { path: '/home-page-info/', methods: ['POST'], handler: homePageInfo },
+  { path: '/home-page-info/', methods: ['GET', 'POST'], handler: homePageInfo },
 ];

@@ -1,6 +1,4 @@
 // Clean, indexed schema replacing wp_posts / wp_postmeta / wp_terms.
-// IDs from the original WordPress install are preserved by the migration script,
-// so existing frontend URLs and references keep working.
 
 generator client {
   provider        = "prisma-client-js"
@@ -12,7 +10,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ───────────────────────────── Settings (wp_options) ─────────────────────────────
+// ───────────────────────────── Settings ─────────────────────────────
 
 model Option {
   name     String  @id @db.VarChar(191)
@@ -32,8 +30,7 @@ model User {
   lastName         String    @default("") @db.VarChar(191)
   nicename         String    @default("") @db.VarChar(191)
   url              String    @default("") @db.VarChar(191)
-  description      String    @default("") @db.Text
-  // administrator | shop_manager | editor | author | contributor | customer | subscriber
+  description      String?   @db.Text
   role             String    @default("customer") @db.VarChar(40)
   billing          Json?
   shipping         Json?
@@ -57,8 +54,8 @@ model ApiKey {
   id             Int       @id @default(autoincrement())
   userId         Int
   description    String    @default("") @db.VarChar(200)
-  permissions    String    @default("read") @db.VarChar(10) // read | write | read_write
-  consumerKey    String    @unique @db.Char(64) // hmac-sha256(ck, 'wc-api'), same as WooCommerce
+  permissions    String    @default("read") @db.VarChar(10)
+  consumerKey    String    @unique @db.Char(64)
   consumerSecret String    @db.Char(43)
   truncatedKey   String    @db.Char(7)
   lastAccess     DateTime?
@@ -72,15 +69,14 @@ model Media {
   title     String   @default("") @db.VarChar(255)
   slug      String   @default("") @db.VarChar(200)
   fileName  String   @db.VarChar(255)
-  // Relative path under uploads/ (e.g. 2024/05/shirt.jpg), or absolute URL for remote files
   path      String   @db.VarChar(500)
   mimeType  String   @db.VarChar(100)
   fileSize  Int      @default(0)
   width     Int?
   height    Int?
   altText   String   @default("") @db.VarChar(255)
-  caption   String   @default("") @db.Text
-  description String @default("") @db.Text
+  caption   String?  @db.Text
+  description String? @db.Text
   sizes     Json?
   authorId  Int?
   author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
@@ -99,28 +95,24 @@ model Media {
 
 model Product {
   id                Int       @id @default(autoincrement())
-  // simple | variable | grouped | external | variation
   type              String    @default("simple") @db.VarChar(20)
-  parentId          Int?      // set for variations
+  parentId          Int?
   parent            Product?  @relation("Variations", fields: [parentId], references: [id], onDelete: Cascade)
   variations        Product[] @relation("Variations")
 
   name              String    @default("") @db.VarChar(255)
   slug              String    @default("") @db.VarChar(200)
-  // publish | draft | pending | private | trash
   status            String    @default("publish") @db.VarChar(20)
   featured          Boolean   @default(false)
   catalogVisibility String    @default("visible") @db.VarChar(20)
-  description       String    @default("") @db.LongText
-  shortDescription  String    @default("") @db.Text
+  description       String?   @db.LongText
+  shortDescription  String?   @db.Text
   sku               String?   @db.VarChar(100)
-  globalUniqueId    String?   @db.VarChar(100) // GTIN, UPC, EAN or ISBN
+  globalUniqueId    String?   @db.VarChar(100)
 
   price             Decimal?  @db.Decimal(19, 4)
   regularPrice      Decimal?  @db.Decimal(19, 4)
   salePrice         Decimal?  @db.Decimal(19, 4)
-  // Prices exactly as entered in WooCommerce ("4.50"), used for output while they still equal the
-  // numeric columns; a later numeric edit makes them stale and output falls back to the number
   priceText         String?   @db.VarChar(32)
   regularPriceText  String?   @db.VarChar(32)
   salePriceText     String?   @db.VarChar(32)
@@ -141,7 +133,7 @@ model Product {
   manageStock       Boolean   @default(false)
   stockQuantity     Int?
   stockStatus       String    @default("instock") @db.VarChar(20)
-  outOfStockAt      DateTime? // set when the product goes out of stock, cleared when back
+  outOfStockAt      DateTime?
   backorders        String    @default("no") @db.VarChar(10)
   lowStockAmount    Int?
   soldIndividually  Boolean   @default(false)
@@ -157,16 +149,15 @@ model Product {
   averageRating     Decimal   @default(0) @db.Decimal(3, 2)
   ratingCount       Int       @default(0)
   totalSales        Int       @default(0)
-  purchaseNote      String    @default("") @db.Text
+  purchaseNote      String?   @db.Text
   menuOrder         Int       @default(0)
 
   upsellIds         Json?
   crossSellIds      Json?
   groupedProducts   Json?
-  // For variations: [{ id, name, option }]; for parents: default_attributes
   variationAttributes Json?
   defaultAttributes   Json?
-  meta              Json?     // free-form meta_data [{ key, value }]
+  meta              Json?
 
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -176,8 +167,6 @@ model Product {
   brands            ProductBrand[]    @relation("ProductToBrand")
   images            ProductImage[]
   attributes        ProductAttribute[]
-  // wp_term_relationships to pa_* attribute terms (tax_query / get_the_terms). Brands (pa_manufacturer) are
-  // linked only here: gr8health products do not list pa_manufacturer in _product_attributes.
   attributeTerms    AttributeTerm[]   @relation("ProductToAttributeTerm")
   reviews           ProductReview[]
 
@@ -212,7 +201,7 @@ model ProductCategory {
   id          Int      @id @default(autoincrement())
   name        String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
-  description String   @default("") @db.Text
+  description String?  @db.Text
   parentId    Int?
   parent      ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children    ProductCategory[] @relation("CategoryTree")
@@ -220,16 +209,15 @@ model ProductCategory {
   imageId     Int?
   image       Media?   @relation(fields: [imageId], references: [id], onDelete: SetNull)
   menuOrder   Int      @default(0)
-  meta        Json?    // term meta / ACF fields ("acf:<name>")
+  meta        Json?
   products    Product[] @relation("ProductToCategory")
 }
 
-// WooCommerce Brands (taxonomy product_brand)
 model ProductBrand {
   id          Int      @id @default(autoincrement())
   name        String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
-  description String   @default("") @db.Text
+  description String?  @db.Text
   parentId    Int?
   parent      ProductBrand?  @relation("BrandTree", fields: [parentId], references: [id], onDelete: SetNull)
   children    ProductBrand[] @relation("BrandTree")
@@ -244,15 +232,14 @@ model ProductTag {
   id          Int      @id @default(autoincrement())
   name        String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
-  description String   @default("") @db.Text
+  description String?  @db.Text
   products    Product[] @relation("ProductToTag")
 }
 
-// Global attributes (Products → Attributes), e.g. pa_color
 model Attribute {
   id          Int      @id @default(autoincrement())
   name        String   @db.VarChar(200)
-  slug        String   @unique @db.VarChar(200) // stored without "pa_" prefix
+  slug        String   @unique @db.VarChar(200)
   type        String   @default("select") @db.VarChar(20)
   orderBy     String   @default("menu_order") @db.VarChar(20)
   hasArchives Boolean  @default(false)
@@ -265,25 +252,24 @@ model AttributeTerm {
   attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
   name        String    @db.VarChar(200)
   slug        String    @db.VarChar(200)
-  description String    @default("") @db.Text
+  description String?   @db.Text
   menuOrder   Int       @default(0)
-  meta        Json?     // term meta / ACF fields ("acf:<name>"), e.g. pa_manufacturer brand_image
+  meta        Json?
   products    Product[] @relation("ProductToAttributeTerm")
 
   @@unique([attributeId, slug])
 }
 
-// Attributes attached to a product (global or custom/local)
 model ProductAttribute {
   id          Int      @id @default(autoincrement())
   productId   Int
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  attributeId Int      @default(0) // 0 = custom attribute
+  attributeId Int      @default(0)
   name        String   @db.VarChar(200)
   position    Int      @default(0)
   visible     Boolean  @default(true)
   variation   Boolean  @default(false)
-  options     Json     // ["Red", "Blue"]
+  options     Json
 
   @@index([productId])
 }
@@ -292,7 +278,7 @@ model ProductReview {
   id            Int      @id @default(autoincrement())
   productId     Int
   product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  status        String   @default("approved") @db.VarChar(20) // approved | hold | spam | trash
+  status        String   @default("approved") @db.VarChar(20)
   reviewer      String   @db.VarChar(200)
   reviewerEmail String   @db.VarChar(191)
   review        String   @db.Text
@@ -308,7 +294,7 @@ model ShippingClass {
   id          Int       @id @default(autoincrement())
   name        String    @db.VarChar(200)
   slug        String    @unique @db.VarChar(200)
-  description String    @default("") @db.Text
+  description String?   @db.Text
   products    Product[]
 }
 
@@ -321,7 +307,6 @@ model Order {
   orderKey           String    @db.VarChar(64)
   createdVia         String    @default("rest-api") @db.VarChar(50)
   version            String    @default("") @db.VarChar(20)
-  // pending | processing | on-hold | completed | cancelled | refunded | failed | checkout-draft
   status             String    @default("pending") @db.VarChar(30)
   currency           String    @default("USD") @db.VarChar(10)
   pricesIncludeTax   Boolean   @default(false)
@@ -337,11 +322,10 @@ model Order {
   customerId         Int?
   customer           User?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   customerIpAddress  String    @default("") @db.VarChar(100)
-  customerUserAgent  String    @default("") @db.Text
-  customerNote       String    @default("") @db.Text
+  customerUserAgent  String?   @db.Text
+  customerNote       String?   @db.Text 
   billing            Json
   shipping           Json
-  // Copies of billing fields as indexed columns (searching inside JSON scans every row)
   billingEmail       String    @default("") @db.VarChar(191)
   billingName        String    @default("") @db.VarChar(255)
   billingPhone       String    @default("") @db.VarChar(50)
@@ -375,16 +359,13 @@ model Order {
   @@fulltext([billingName, billingEmail, billingPhone])
 }
 
-// One table for all order item types, like wp_woocommerce_order_items
 model OrderItem {
   id          Int      @id @default(autoincrement())
   orderId     Int
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  // line_item | shipping | fee | coupon | tax
   type        String   @db.VarChar(20)
   name        String   @default("") @db.VarChar(255)
 
-  // line_item
   productId   Int?
   variationId Int?
   quantity    Int      @default(0)
@@ -395,23 +376,20 @@ model OrderItem {
   subtotalTax Decimal  @default(0) @db.Decimal(19, 4)
   total       Decimal  @default(0) @db.Decimal(19, 4)
   totalTax    Decimal  @default(0) @db.Decimal(19, 4)
-  taxes       Json?    // [{ id, total, subtotal }]
+  taxes       Json?
 
-  // shipping
   methodId    String   @default("") @db.VarChar(100)
   instanceId  String   @default("") @db.VarChar(20)
-  // coupon
   code        String   @default("") @db.VarChar(100)
   discount    Decimal  @default(0) @db.Decimal(19, 4)
   discountTax Decimal  @default(0) @db.Decimal(19, 4)
-  // tax
   rateId      Int?
   rateCode    String   @default("") @db.VarChar(100)
   ratePercent Decimal  @default(0) @db.Decimal(8, 4)
   compound    Boolean  @default(false)
   shippingTaxTotal Decimal @default(0) @db.Decimal(19, 4)
 
-  meta        Json?    // meta_data [{ key, value, display_key, display_value }]
+  meta        Json?
 
   @@index([orderId, type])
   @@index([productId])
@@ -436,32 +414,28 @@ model OrderRefund {
   orderId    Int
   order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   amount     Decimal  @db.Decimal(19, 4)
-  reason     String   @default("") @db.Text
+  reason     String?  @db.Text
   refundedBy Int      @default(0)
   refundedPayment Boolean @default(false)
   lineItems  Json?
-  shippingTotal Decimal @default(0) @db.Decimal(19, 4) // refunded shipping (positive), like WC _order_shipping
-  taxTotal      Decimal @default(0) @db.Decimal(19, 4) // refunded tax incl. shipping tax
+  shippingTotal Decimal @default(0) @db.Decimal(19, 4)
+  taxTotal      Decimal @default(0) @db.Decimal(19, 4)
   createdAt  DateTime @default(now())
 
   @@index([orderId])
   @@index([createdAt])
 }
 
-// ───────────────────────────── Analytics lookup tables ─────────────────────────────
-// Narrow, indexed copies of order data (like wc_order_stats / wc_order_product_lookup /
-// wc_order_coupon_lookup). Kept in sync on every order change; reports never scan orders.
-
 model OrderStats {
   orderId           Int      @id
   order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   status            String   @db.VarChar(30)
   createdAt         DateTime
-  datePaid          DateTime? // analytics can date orders by paid/completed date (WC woocommerce_date_type)
+  datePaid          DateTime?
   dateCompleted     DateTime?
   customerId        Int?
   numItemsSold      Int      @default(0)
-  netTotal          Decimal  @default(0) @db.Decimal(19, 4) // total − tax − shipping
+  netTotal          Decimal  @default(0) @db.Decimal(19, 4)
   discountTotal     Decimal  @default(0) @db.Decimal(19, 4)
   taxTotal          Decimal  @default(0) @db.Decimal(19, 4)
   shippingTotal     Decimal  @default(0) @db.Decimal(19, 4)
@@ -511,11 +485,11 @@ model OrderCouponLookup {
 
 model Coupon {
   id                        Int       @id @default(autoincrement())
-  code                      String    @unique @db.VarChar(100) // stored lowercase, like WC
+  code                      String    @unique @db.VarChar(100)
   amount                    Decimal   @default(0) @db.Decimal(19, 4)
   status                    String    @default("publish") @db.VarChar(20)
-  discountType              String    @default("fixed_cart") @db.VarChar(20) // percent | fixed_cart | fixed_product
-  description               String    @default("") @db.Text
+  discountType              String    @default("fixed_cart") @db.VarChar(20)
+  description               String?   @db.Text
   dateExpires               DateTime?
   usageCount                Int       @default(0)
   individualUse             Boolean   @default(false)
@@ -531,19 +505,18 @@ model Coupon {
   minimumAmount             Decimal?  @db.Decimal(19, 4)
   maximumAmount             Decimal?  @db.Decimal(19, 4)
   emailRestrictions         Json?
-  usedBy                    Json?     // legacy, no longer written — see CouponUsage
+  usedBy                    Json?
   meta                      Json?
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
   usages                    CouponUsage[]
 }
 
-// One row per coupon use (WooCommerce "_used_by"); per-user limits count rows via the index
 model CouponUsage {
   id        Int      @id @default(autoincrement())
   couponId  Int
   coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
-  usedBy    String   @db.VarChar(191) // customer ID or billing email (lowercase)
+  usedBy    String   @db.VarChar(191)
   orderId   Int      @default(0)
   createdAt DateTime @default(now())
 
@@ -551,10 +524,8 @@ model CouponUsage {
   @@index([orderId])
 }
 
-// ───────────────────────────── Tax ─────────────────────────────
-
 model TaxClass {
-  slug String @id @db.VarChar(100) // "standard" is implicit
+  slug String @id @db.VarChar(100)
   name String @db.VarChar(200)
 }
 
@@ -562,7 +533,7 @@ model TaxRate {
   id        Int     @id @default(autoincrement())
   country   String  @default("") @db.VarChar(2)
   state     String  @default("") @db.VarChar(200)
-  postcodes Json?   // ["90210", "902*"]
+  postcodes Json?
   cities    Json?
   rate      Decimal @db.Decimal(8, 4)
   name      String  @default("") @db.VarChar(200)
@@ -574,8 +545,6 @@ model TaxRate {
 
   @@index([country, class])
 }
-
-// ───────────────────────────── Shipping ─────────────────────────────
 
 model ShippingZone {
   id        Int                    @id @default(autoincrement())
@@ -589,45 +558,41 @@ model ShippingZoneLocation {
   id     Int          @id @default(autoincrement())
   zoneId Int
   zone   ShippingZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
-  code   String       @db.VarChar(200) // "US", "US:CA", "902*", "NA"
-  type   String       @db.VarChar(20)  // country | state | postcode | continent
+  code   String       @db.VarChar(200)
+  type   String       @db.VarChar(20)
 }
 
 model ShippingZoneMethod {
   instanceId Int          @id @default(autoincrement())
-  zoneId     Int?         // null = zone 0 "Locations not covered by your other zones"
+  zoneId     Int?
   zone       ShippingZone? @relation(fields: [zoneId], references: [id], onDelete: Cascade)
-  methodId   String       @db.VarChar(50) // flat_rate | free_shipping | local_pickup
+  methodId   String       @db.VarChar(50)
   order      Int          @default(0)
   enabled    Boolean      @default(true)
-  settings   Json         // { title, cost, tax_status, min_amount, requires, class_costs... }
+  settings   Json
 
   @@index([zoneId])
 }
 
-// ───────────────────────────── Payment gateways ─────────────────────────────
-
 model PaymentGateway {
-  id          String  @id @db.VarChar(100) // bacs | cheque | cod | razorpay | stripe ...
+  id          String  @id @db.VarChar(100)
   title       String  @db.VarChar(200)
-  description String  @default("") @db.Text
+  description String? @db.Text
   order       Int     @default(0)
   enabled     Boolean @default(false)
   methodTitle String  @default("") @db.VarChar(200)
-  methodDescription String @default("") @db.Text
+  methodDescription String? @db.Text  
   settings    Json?
 }
 
-// ───────────────────────────── CMS (posts, pages, terms, menus) ─────────────────────────────
-
 model Post {
   id            Int       @id @default(autoincrement())
-  type          String    @default("post") @db.VarChar(20) // post | page
-  title         String    @default("") @db.Text
+  type          String    @default("post") @db.VarChar(20)
+  title         String?   @db.Text
   slug          String    @default("") @db.VarChar(200)
-  content       String    @default("") @db.LongText
-  excerpt       String    @default("") @db.Text
-  status        String    @default("publish") @db.VarChar(20) // publish | future | draft | pending | private | trash
+  content       String?   @db.LongText
+  excerpt       String?   @db.Text
+  status        String    @default("publish") @db.VarChar(20)
   authorId      Int?
   author        User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
   parentId      Int       @default(0)
@@ -639,7 +604,7 @@ model Post {
   sticky        Boolean   @default(false)
   format        String    @default("standard") @db.VarChar(20)
   password      String    @default("") @db.VarChar(255)
-  meta          Json?     // custom fields / ACF values
+  meta          Json?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -654,10 +619,10 @@ model Post {
 
 model Term {
   id          Int      @id @default(autoincrement())
-  taxonomy    String   @db.VarChar(32) // category | post_tag
+  taxonomy    String   @db.VarChar(32)
   name        String   @db.VarChar(200)
   slug        String   @db.VarChar(200)
-  description String   @default("") @db.Text
+  description String?  @db.Text
   parentId    Int      @default(0)
   meta        Json?
   posts       Post[]   @relation("PostToTerm")
@@ -674,7 +639,7 @@ model Comment {
   authorEmail String   @default("") @db.VarChar(191)
   authorUrl   String   @default("") @db.VarChar(200)
   content     String   @db.Text
-  status      String   @default("hold") @db.VarChar(20) // approved | hold | spam | trash
+  status      String   @default("hold") @db.VarChar(20)
   createdAt   DateTime @default(now())
 
   @@index([postId, status])
@@ -685,7 +650,7 @@ model Menu {
   id        Int        @id @default(autoincrement())
   name      String     @db.VarChar(200)
   slug      String     @unique @db.VarChar(200)
-  locations Json?      // ["primary", "footer"]
+  locations Json?
   items     MenuItem[]
 }
 
@@ -696,9 +661,8 @@ model MenuItem {
   parentId  Int      @default(0)
   title     String   @db.VarChar(255)
   url       String   @default("") @db.VarChar(500)
-  // custom | post_type | taxonomy
   type      String   @default("custom") @db.VarChar(20)
-  object    String   @default("custom") @db.VarChar(50) // page | post | product_cat | ...
+  object    String   @default("custom") @db.VarChar(50)
   objectId  Int      @default(0)
   target    String   @default("") @db.VarChar(20)
   classes   String   @default("") @db.VarChar(255)
@@ -707,24 +671,20 @@ model MenuItem {
   @@index([menuId, menuOrder])
 }
 
-// ───────────────────────────── Counters & email ─────────────────────────────
-
-// Atomic counters (e.g. order numbers). Incremented with UPDATE … LAST_INSERT_ID(value + 1).
 model Counter {
   name  String @id @db.VarChar(100)
   value Int    @default(0)
 }
 
-// Outgoing email queue + log. Content is rendered at send time (no HTML stored → small rows).
 model EmailLog {
   id        Int       @id @default(autoincrement())
-  template  String    @db.VarChar(60)   // new_order, customer_processing_order, test, …
+  template  String    @db.VarChar(60)
   to        String    @db.VarChar(500)
   subject   String    @default("") @db.VarChar(500)
   orderId   Int?
   userId    Int?
-  data      Json?     // extra payload (note text, refund id, …)
-  status    String    @default("queued") @db.VarChar(20) // queued | sent | failed | skipped
+  data      Json?
+  status    String    @default("queued") @db.VarChar(20)
   attempts  Int       @default(0)
   error     String?   @db.Text
   createdAt DateTime  @default(now())
@@ -735,13 +695,10 @@ model EmailLog {
   @@index([createdAt])
 }
 
-// ── Storefront (frontend-api/v1) data, from the gr8health WordPress plugins ──
-
-// TI WooCommerce Wishlist (wp_tinvwl_lists / wp_tinvwl_items)
 model Wishlist {
   id        Int      @id @default(autoincrement())
   userId    Int
-  title     String   @default("") @db.Text
+  title     String?  @db.Text
   status    String   @default("share") @db.VarChar(20)
   type      String   @default("default") @db.VarChar(20)
   shareKey  String   @db.VarChar(45)
@@ -762,14 +719,13 @@ model WishlistItem {
   quantity    Int      @default(1)
   price       String   @default("0") @db.VarChar(255)
   inStock     Boolean  @default(true)
-  formData    String   @default("") @db.Text
+  formData    String?  @db.Text
   createdAt   DateTime @default(now())
 
   @@index([userId, productId])
   @@index([wishlistId])
 }
 
-// stock-notifyme plugin (wp_stock_notifyme)
 model StockNotify {
   id                Int       @id @default(autoincrement())
   email             String    @db.VarChar(191)
@@ -783,12 +739,11 @@ model StockNotify {
   @@index([email, productId])
 }
 
-// Gravity Forms submissions (1 Contact, 2 Subscribe, 4 Book Download, 5 Practitioner)
 model FormEntry {
   id        Int      @id @default(autoincrement())
   formId    Int
   email     String   @default("") @db.VarChar(191)
-  fields    Json     // { "<input id>": value }
+  fields    Json
   sourceUrl String   @default("") @db.VarChar(500)
   ip        String   @default("") @db.VarChar(100)
   status    String   @default("active") @db.VarChar(20)
@@ -798,7 +753,6 @@ model FormEntry {
   @@index([formId, email])
 }
 
-// practitioner-ack-log plugin (wp_practitioner_checkbox_logs)
 model PractitionerLog {
   id                        Int      @id @default(autoincrement())
   email                     String   @db.VarChar(255)
