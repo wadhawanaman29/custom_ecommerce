@@ -48,7 +48,10 @@ const OrderNumbers = lazy(() => import('./pages/plugins/PluginPages').then((m) =
 const PluginsOverview = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.PluginsOverview })));
 const Smtp = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.Smtp })));
 const StockNotify = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.StockNotify })));
+const FormEntries = lazy(() => import('./pages/forms/Forms').then((m) => ({ default: m.FormEntries })));
+const FormNotifications = lazy(() => import('./pages/forms/Forms').then((m) => ({ default: m.FormNotifications })));
 const StorewideSale = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.StorewideSale })));
+const RewardSettings = lazy(() => import('./pages/plugins/PluginPages').then((m) => ({ default: m.RewardSettings })));
 import { ContentTypesProvider, useContentTypes } from './contentTypes';
 import { wp } from './api';
 
@@ -132,9 +135,12 @@ export default function App() {
         <Route path="tools/import" element={<Import />} />
         <Route path="tools/api-keys" element={<ApiKeys />} />
         <Route path="tools/content-types" element={<ContentTypes />} />
+        <Route path="forms" element={<FormEntries />} />
+        <Route path="forms/notifications" element={<FormNotifications />} />
         <Route path="plugins" element={<PluginsOverview />} />
         <Route path="plugins/order-numbers" element={<OrderNumbers />} />
         <Route path="plugins/storewide-sale" element={<StorewideSale />} />
+        <Route path="plugins/rewards" element={<RewardSettings />} />
         <Route path="plugins/auto-sku" element={<AutoSku />} />
         <Route path="plugins/smtp" element={<Smtp />} />
         <Route path="plugins/email-log" element={<EmailLog />} />

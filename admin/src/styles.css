@@ -141,6 +141,9 @@ code { background: var(--panel-soft); border: 1px solid var(--border-light); pad
 .button-primary:hover, .page-title-action.is-primary:hover { background: linear-gradient(180deg, var(--primary), var(--primary-dark)); border-color: var(--primary-dark); color: #fff; box-shadow: 0 2px 4px rgba(79, 70, 229, .3), 0 8px 20px rgba(79, 70, 229, .28); }
 .button-link-delete, .delete-link { color: var(--danger); background: none; border: 0; cursor: pointer; padding: 0; font: inherit; font-weight: 500; transition: opacity var(--fast); }
 .button-link-delete:hover { opacity: .8; text-decoration: underline; }
+.button-link { color: var(--primary); background: none; border: 0; cursor: pointer; padding: 0; font: inherit; font-weight: 500; }
+.button-link:hover { text-decoration: underline; }
+.button-link:disabled { opacity: .5; cursor: default; text-decoration: none; }
 .button:disabled, .page-title-action:disabled { opacity: .55; cursor: default; transform: none; }
 .button-small { min-height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
 

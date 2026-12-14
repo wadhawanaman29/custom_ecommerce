@@ -118,7 +118,9 @@ async function freeGiftOffers(amount, productIds) {
     loop++;
   }
   if (!out.size) return [];
-  return Object.fromEntries([...out.entries()].map(([k, m]) => [k, phpArr(m)]));
+  // brand_offer is always a list: the cart reads it with .length/.forEach, so the old site's index-keyed
+  // object (when the brand offer wasn't the first offer in the loop) silently dropped the gift
+  return Object.fromEntries([...out.entries()].map(([k, m]) => [k, k === 'brand_offer' ? [...m.values()] : phpArr(m)]));
 }
 
 // gh_reward tiers ordered by threshold_amount (meta_value_num ASC); posts without the meta are skipped

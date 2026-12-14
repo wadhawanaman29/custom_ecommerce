@@ -132,6 +132,70 @@ export function StorewideSale() {
   );
 }
 
+// ───────── Reward Settings (GR8 Rewards) ─────────
+const REWARD_ACTIONS = [
+  ['signup', 'Signup Bonus'], ['profile_complete', 'Profile Completion'], ['follow_facebook', 'Follow on Facebook'],
+  ['follow_instagram', 'Follow on Instagram'], ['follow_tiktok', 'Follow on TikTok'], ['review', 'Write a Product Review'],
+  ['birthday', 'Add Birthday'], ['referral', 'Refer a Friend'], ['referral_after_first_order', 'Referral Bonus (after First Order)'],
+  ['follow_google_review', 'Google Review'], ['min_redeem_points', 'Minimum Redeem Points'],
+];
+const REWARD_TIERS = ['gold', 'sapphire', 'platinum'];
+export function RewardSettings() {
+  const [notice, showNotice, closeNotice] = useNotice();
+  const [cfg, setCfg] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { api.get(P('rewards/settings')).then(setCfg).catch((e) => showNotice('error', e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cfg) return <><PageHeader title="Reward Settings" /><Notice notice={notice} onClose={closeNotice} /><Loading /></>;
+  const setAction = (k, v) => setCfg((c) => ({ ...c, actions: { ...c.actions, [k]: v } }));
+  const setTier = (s, patch) => setCfg((c) => ({ ...c, tiers: { ...c.tiers, [s]: { ...c.tiers[s], ...patch } } }));
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      setCfg(await api.put(P('rewards/settings'), cfg));
+      showNotice('success', 'Settings saved.');
+    } catch (err) { showNotice('error', err.message); }
+    setSaving(false);
+  };
+  const num = (value, onChange, step = 1) => <input type="number" min={0} step={step} value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 100 }} />;
+  return (
+    <>
+      <PageHeader title="Reward Settings" />
+      <p className="muted">Replaces <em>GR8 Rewards System</em> → Reward Settings. Uses the same settings as the old site, so the values below are the live ones.</p>
+      <Notice notice={notice} onClose={closeNotice} />
+      <form onSubmit={save}>
+        <Postbox title="Reward Actions">
+          <table className="form-table"><tbody>
+            {REWARD_ACTIONS.map(([k, label]) => (
+              <tr key={k}><th>{label}</th><td>{num(cfg.actions[k], (v) => setAction(k, v))} points</td></tr>
+            ))}
+          </tbody></table>
+        </Postbox>
+        {REWARD_TIERS.map((s) => {
+          const t = cfg.tiers[s];
+          return (
+            <Postbox key={s} title={`Tier: ${t.name || s}`}>
+              <table className="form-table"><tbody>
+                <tr><th>Tier name</th><td><input type="text" className="regular-text" value={t.name} onChange={(e) => setTier(s, { name: e.target.value })} />
+                  <p className="description">Internal key <code>{s}</code> (stored on customers; does not change).</p></td></tr>
+                <tr><th>Points required</th><td>{num(t.points, (v) => setTier(s, { points: v }))} points</td></tr>
+                <tr><th>Points per $1</th><td>{num(t.rate, (v) => setTier(s, { rate: v }), 0.1)} points</td></tr>
+                <tr><th>Bonus voucher points</th><td>{num(t.bonus, (v) => setTier(s, { bonus: v }))}
+                  <p className="description">Given once when a customer reaches this tier.</p></td></tr>
+                <tr><th>Points to dollar conversion rate</th><td>$ {num(t.redeem_percent, (v) => setTier(s, { redeem_percent: v }), 0.01)}
+                  <p className="description">Dollar value of one point.</p></td></tr>
+                <tr><th>Max redeem amount</th><td>{num(t.max_redeem_amount, (v) => setTier(s, { max_redeem_amount: v }), 0.01)} AUD
+                  <p className="description">The maximum amount redeemable by points.</p></td></tr>
+              </tbody></table>
+            </Postbox>
+          );
+        })}
+        <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save Settings'}</button>
+      </form>
+    </>
+  );
+}
+
 // ───────── Auto SKU ─────────
 export function AutoSku() {
   const [notice, showNotice, closeNotice] = useNotice();

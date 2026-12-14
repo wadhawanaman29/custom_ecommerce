@@ -27,7 +27,7 @@ const PLUGINS = [
   ['Advanced Order Export', 'built', 'Plugins → Order Export (CSV)'],
   ['Store emails', 'built', 'Store → Settings → Emails'],
   // next batches
-  ['GR8 Rewards System', 'planned', 'Batch 2 — needs plugin code'],
+  ['GR8 Rewards System', 'built', 'Plugins → Reward Settings (points, tiers, redeem limits); Redeemed / Rewards Analytics not ported yet'],
   ['Gr8Health Cart Rewards', 'planned', 'Batch 2 — needs plugin code'],
   ['Custom Stock Notify Me plugin', 'built', 'Plugins → Stock Notify (+ storefront notify-me API)'],
   ['Practitioner Consent Logger', 'planned', 'Batch 2 — needs plugin code'],
@@ -38,7 +38,7 @@ const PLUGINS = [
   ['Yoast SEO', 'planned', 'Batch 3'],
   ['Klaviyo', 'planned', 'Batch 3'],
   ['Klaviyo Review Event Pusher', 'planned', 'Batch 3 — needs plugin code'],
-  ['Gravity Forms + Gravity Forms Klaviyo Add-On', 'planned', 'Batch 3'],
+  ['Gravity Forms + Gravity Forms Klaviyo Add-On', 'built', 'Forms → Entries / Notifications (Klaviyo signup runs when KLAVIYO_PRIVATE_API_KEY is set)'],
   ['Customer Reviews', 'planned', 'Batch 3'],
   ['REVIEWS.io', 'planned', 'Batch 3'],
   ['Product Feed PRO', 'planned', 'Batch 3'],
@@ -88,6 +88,51 @@ router.get('/storewide-sale', manage, ah(async (req, res) => {
 }));
 router.post('/storewide-sale/apply', manage, ah(async (req, res) => res.status(202).json(startJob('storewide_sale', 'Apply storewide sale', (ctx) => sws().apply(ctx)))));
 router.post('/storewide-sale/remove', manage, ah(async (req, res) => res.status(202).json(startJob('storewide_sale', 'End storewide sale', (ctx) => sws().remove(ctx)))));
+
+// ── GR8 Rewards → Reward Settings (reward/admin/settings.php): same option names as the old site ──
+const REWARD_ACTION_KEYS = ['signup', 'profile_complete', 'follow_facebook', 'follow_instagram', 'follow_tiktok', 'review', 'birthday',
+  'referral', 'referral_after_first_order', 'follow_google_review', 'min_redeem_points'];
+const REWARD_TIER_KEYS = ['gold', 'sapphire', 'platinum']; // internal slugs; display names default Bronze / Silver / Gold
+const REWARD_TIER_DEFAULT_NAMES = { gold: 'Bronze', sapphire: 'Silver', platinum: 'Gold' };
+const toInt = (v) => { const n = parseInt(String(v ?? '').trim(), 10); return Number.isNaN(n) ? 0 : n; };
+const toFloat = (v) => { const n = parseFloat(String(v ?? '').trim()); return Number.isNaN(n) ? 0 : n; };
+async function rewardSettings() {
+  const actions = {};
+  for (const k of REWARD_ACTION_KEYS) actions[k] = toInt(await options.getOption(`gr8_points_${k}`, 0));
+  const tiers = {};
+  for (const s of REWARD_TIER_KEYS) {
+    tiers[s] = {
+      name: String(await options.getOption(`gr8_tier_name_${s}`, REWARD_TIER_DEFAULT_NAMES[s]) ?? ''),
+      points: toInt(await options.getOption(`gr8_points_${s}`, 0)),
+      rate: toFloat(await options.getOption(`gr8_tier_rate_${s}`, 1)),
+      bonus: toFloat(await options.getOption(`gr8_tier_bonus_${s}`, 0)),
+      redeem_percent: toFloat(await options.getOption(`gr8_tier_redeem_percent_${s}`, 0)),
+      max_redeem_amount: toFloat(await options.getOption(`gr8_tier_max_redeem_amount_${s}`, 0)),
+    };
+  }
+  return { actions, tiers };
+}
+router.get('/rewards/settings', manage, ah(async (req, res) => res.json(await rewardSettings())));
+router.put('/rewards/settings', manage, ah(async (req, res) => {
+  const body = req.body || {};
+  const actions = body.actions || {};
+  const tiers = body.tiers || {};
+  // Stored as strings, like WordPress update_option() values imported from the old site
+  for (const k of REWARD_ACTION_KEYS) {
+    if (actions[k] !== undefined) await options.setOption(`gr8_points_${k}`, String(Math.max(0, toInt(actions[k]))));
+  }
+  for (const s of REWARD_TIER_KEYS) {
+    const t = tiers[s];
+    if (!t) continue;
+    if (t.name !== undefined) await options.setOption(`gr8_tier_name_${s}`, String(t.name).trim());
+    if (t.points !== undefined) await options.setOption(`gr8_points_${s}`, String(Math.max(0, toInt(t.points))));
+    if (t.rate !== undefined) await options.setOption(`gr8_tier_rate_${s}`, String(Math.max(0, toFloat(t.rate))));
+    if (t.bonus !== undefined) await options.setOption(`gr8_tier_bonus_${s}`, String(Math.max(0, toFloat(t.bonus))));
+    if (t.redeem_percent !== undefined) await options.setOption(`gr8_tier_redeem_percent_${s}`, String(Math.max(0, toFloat(t.redeem_percent))));
+    if (t.max_redeem_amount !== undefined) await options.setOption(`gr8_tier_max_redeem_amount_${s}`, String(Math.max(0, toFloat(t.max_redeem_amount))));
+  }
+  res.json(await rewardSettings());
+}));
 
 // ── Auto SKU ──
 router.get('/auto-sku', manage, ah(async (req, res) => {

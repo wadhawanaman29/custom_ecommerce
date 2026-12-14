@@ -26,6 +26,7 @@ const ICONS = {
   star: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z',
   award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1',
   menu: 'M3 6h18M3 12h18M3 18h18',
+  mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   external: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   chevron: 'm9 6 6 6-6 6',
@@ -66,8 +67,11 @@ const MENU = [
     { to: '/analytics/settings', label: 'Settings' },
   ] },
   { to: '/menus', label: 'Menus', icon: 'list', perm: 'settings' },
+  { label: 'Forms', icon: 'mail', base: '/forms', perm: 'shop', children: [
+    { to: '/forms', label: 'Entries', end: true }, { to: '/forms/notifications', label: 'Notifications' },
+  ] },
   { label: 'Plugins', icon: 'plug', base: '/plugins', perm: 'shop', children: [
-    { to: '/plugins', label: 'Overview', end: true }, { to: '/plugins/order-numbers', label: 'Order Numbers' }, { to: '/plugins/storewide-sale', label: 'Storewide Sale' },
+    { to: '/plugins', label: 'Overview', end: true }, { to: '/plugins/order-numbers', label: 'Order Numbers' }, { to: '/plugins/storewide-sale', label: 'Storewide Sale' }, { to: '/plugins/rewards', label: 'Reward Settings' },
     { to: '/plugins/auto-sku', label: 'Auto SKU' }, { to: '/plugins/smtp', label: 'Email (SMTP)' }, { to: '/plugins/email-log', label: 'Email Log' },
     { to: '/plugins/order-export', label: 'Order Export' }, { to: '/plugins/stock-notify', label: 'Stock Notify' },
   ] },

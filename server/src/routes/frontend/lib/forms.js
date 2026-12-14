@@ -95,9 +95,19 @@ function allFields(form, values) {
   return `<table width="99%" border="0" cellpadding="1" cellspacing="0" bgcolor="#EAEAEA"><tr><td><table width="100%" border="0" cellpadding="5" cellspacing="0" bgcolor="#FFFFFF">${rows}</table></td></tr></table>`;
 }
 
+// Notifications edited in the dashboard (Forms → Settings) are saved in the "form_notifications"
+// option as { "<formId>": [{ isActive, to, subject }] }; without one the old site's settings above apply.
+// The message is always {all_fields}.
+async function formNotifications(formId) {
+  const form = FORMS[formId];
+  const saved = (await getOption('form_notifications', {})) || {};
+  const list = Array.isArray(saved[formId]) ? saved[formId] : (form ? form.notifications : []);
+  return list.map((n) => ({ isActive: !!n.isActive, to: String(n.to || ''), subject: String(n.subject || ''), message: '{all_fields}' }));
+}
+
 async function sendNotifications(formId, form, values) {
   const adminEmail = String((await getOption('admin_email', '')) || '');
-  for (const n of form.notifications) {
+  for (const n of await formNotifications(formId)) {
     if (!n.isActive) continue;
     const to = n.to.replace('{admin_email}', adminEmail);
     if (!to) continue;
@@ -184,4 +194,4 @@ async function submitForm(formId, posted, { ip = '' } = {}) {
   return { is_valid: true, entry_id: entry.id };
 }
 
-module.exports = { FORMS, submitForm, validate, allFields, klaviyoFeed };
+module.exports = { FORMS, submitForm, validate, allFields, klaviyoFeed, formNotifications };
