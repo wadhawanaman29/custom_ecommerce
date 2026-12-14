@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { api, wc } from '../../api';
 import { useCollection, useNotice, useQueryState } from '../../hooks';
 import { date } from '../../format';
+import { useTierNames, userPoints, userTierName } from '../../rewards';
 import {
   ListTable, Notice, PageHeader, Pagination, SearchBox, StatusLinks, confirmDelete,
 } from '../../components/ui';
@@ -13,6 +14,7 @@ export default function CustomersList({ role }) {
   const isUsers = role === 'all';
   const [q, setQ] = useQueryState({ page: '1', search: '', role: isUsers ? 'all' : 'customer', orderby: 'registered_date', order: 'desc' });
   const [notice, showNotice, closeNotice] = useNotice();
+  const tierNames = useTierNames();
   const { items, total, totalPages, loading, error, reload } = useCollection(wc('customers'), { page: q.page, per_page: 20, search: q.search, role: q.role, orderby: q.orderby, order: q.order });
   const base = isUsers ? '/users' : '/customers';
   const remove = async (ids) => {
@@ -41,6 +43,8 @@ export default function CustomersList({ role }) {
           { key: 'email', label: 'Email', render: (u) => <a href={`mailto:${u.email}`}>{u.email}</a> },
           ...(isUsers ? [{ key: 'role', label: 'Role', render: (u) => (ROLES.find((r) => r[0] === u.role) || [0, u.role])[1] }] : []),
           { key: 'location', label: 'Location', render: (u) => [u.billing.city, u.billing.state, u.billing.country].filter(Boolean).join(', ') || '—' },
+          { key: 'gr8_user_points', label: 'Reward Points', sortable: true, render: (u) => userPoints(u) },
+          { key: 'gr8_user_tier', label: 'Current Tier', sortable: true, render: (u) => userTierName(u, tierNames) },
           { key: 'paying', label: 'Paying', render: (u) => (u.is_paying_customer ? 'Yes' : '—') },
           { key: 'registered_date', label: 'Registered', sortable: true, render: (u) => date(u.date_created) },
         ]} />

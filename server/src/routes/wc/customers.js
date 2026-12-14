@@ -12,6 +12,7 @@ const { hashPassword } = require('../../lib/password');
 const { can } = require('../../middleware/auth');
 const { searchWhere } = require('../../lib/search');
 const { countOf } = require('../../lib/cache');
+const { acfOut, acfMerge } = require('../../lib/product-extras');
 
 const router = express.Router();
 const API = `${config.siteUrl}/wp-json/wc/v3`;
@@ -43,6 +44,11 @@ function serializeCustomer(u, s) {
     is_paying_customer: u.isPayingCustomer,
     avatar_url: avatar(u.email),
     meta_data: metaOut(u.meta),
+    // Extras for the dashboard's user screen: profile fields and custom (ACF) user fields
+    display_name: u.displayName,
+    url: u.url,
+    description: u.description || '',
+    acf: acfOut(u.meta),
     _links: { self: [{ href: `${API}/customers/${u.id}` }], collection: [{ href: `${API}/customers` }] },
   };
 }
@@ -70,6 +76,10 @@ async function saveCustomer(body, existing) {
   if (has(body, 'billing')) d.billing = addr(BILLING, body.billing, existing?.billing);
   if (has(body, 'shipping')) d.shipping = addr(SHIPPING, body.shipping, existing?.shipping);
   if (has(body, 'meta_data')) d.meta = metaMerge(existing?.meta, body.meta_data);
+  if (has(body, 'acf') && body.acf && typeof body.acf === 'object') d.meta = acfMerge(d.meta || existing?.meta, body.acf);
+  if (has(body, 'display_name')) d.displayName = String(body.display_name ?? '').slice(0, 250);
+  if (has(body, 'url')) d.url = String(body.url ?? '').trim().slice(0, 191);
+  if (has(body, 'description')) d.description = String(body.description ?? '');
   if (has(body, 'password') && body.password) d.passwordHash = await hashPassword(String(body.password));
 
   if (!existing) {
@@ -118,6 +128,26 @@ router.get('/', can('list_users'), ah(async (req, res) => {
     const sw = await searchWhere('User', ['email', 'login', 'firstName', 'lastName', 'displayName'], c.search, ['email', 'login']);
     if (sw) where.AND = [sw];
   }
+  if (c.orderby === 'gr8_user_points' || c.orderby === 'gr8_user_tier') {
+    // GR8 Rewards columns (Users list on the old site): sort on a user-meta value inside the JSON list
+    const total = await countOf('user', where);
+    const ids = Object.keys(where).length ? (await prisma.user.findMany({ where, select: { id: true } })).map((r) => r.id) : null;
+    let rows = [];
+    if (!ids || ids.length) {
+      const metaVal = (key) => `JSON_UNQUOTE(JSON_EXTRACT(meta, CONCAT(SUBSTRING_INDEX(JSON_UNQUOTE(JSON_SEARCH(meta, 'one', '${key}', NULL, '$[*].key')), '.', 1), '.value')))`;
+      const points = `COALESCE(CAST(${metaVal('gr8\\\\_user\\\\_points')} AS SIGNED), 0)`;
+      const tierRank = `CASE ${metaVal('gr8\\\\_user\\\\_tier')} WHEN 'platinum' THEN 3 WHEN 'sapphire' THEN 2 WHEN 'gold' THEN 1 ELSE 0 END`;
+      const dir = c.order === 'asc' ? 'ASC' : 'DESC';
+      const order = c.orderby === 'gr8_user_tier' ? `${tierRank} ${dir}, ${points} ${dir}` : `${points} ${dir}`;
+      const filter = ids ? `WHERE id IN (${ids.map(Number).join(',')})` : '';
+      const ordered = await prisma.$queryRawUnsafe(`SELECT id FROM \`User\` ${filter} ORDER BY ${order}, id ${dir} LIMIT ? OFFSET ?`, c.take, c.skip);
+      const pageIds = ordered.map((r) => Number(r.id));
+      const byId = new Map((await prisma.user.findMany({ where: { id: { in: pageIds } } })).map((u) => [u.id, u]));
+      rows = pageIds.map((id) => byId.get(id)).filter(Boolean);
+    }
+    setPaginationHeaders(req, res, total, c);
+    return res.json(rows.map((u) => serializeCustomer(u, s)));
+  }
   const orderBy = c.orderby === 'id' ? { id: c.order } : c.orderby === 'registered_date' ? { createdAt: c.order } : { displayName: c.order };
   const [total, rows] = await Promise.all([
     countOf('user', where),
@@ -142,12 +172,27 @@ router.post('/batch', can('edit_users'), ah(async (req, res) => {
   }));
 }));
 
-router.get('/:id(\\d+)', selfOr('list_users'), ah(async (req, res) => res.json(serializeCustomer(await findCustomer(req.params.id), await store()))));
+router.get('/:id(\\d+)', selfOr('list_users'), ah(async (req, res) => {
+  const u = await findCustomer(req.params.id);
+  const s = await store();
+  const out = serializeCustomer(u, s);
+  // Order summary for the user screen; total spent counts paid orders (processing / completed)
+  const [count, paid, last] = await Promise.all([
+    prisma.order.count({ where: { customerId: u.id } }),
+    prisma.order.aggregate({ where: { customerId: u.id, status: { in: ['processing', 'completed'] } }, _sum: { total: true } }),
+    prisma.order.findFirst({ where: { customerId: u.id }, orderBy: { createdAt: 'desc' }, select: { id: true, createdAt: true } }),
+  ]);
+  out.orders_count = count;
+  out.total_spent = Number(paid._sum.total || 0).toFixed(2);
+  out.last_order = last ? { id: last.id, date: wpDate(last.createdAt, s.gmtOffset) } : null;
+  res.json(out);
+}));
 
 const update = ah(async (req, res) => {
   const existing = await findCustomer(req.params.id);
   const body = { ...(req.body || {}) };
-  if (!req.can('edit_users')) { delete body.role; delete body.username; }
+  // Custom user fields include user_access_level (practitioner access), so only staff may change them
+  if (!req.can('edit_users')) { delete body.role; delete body.username; delete body.acf; }
   res.json(serializeCustomer(await saveCustomer(body, existing), await store()));
 });
 router.put('/:id(\\d+)', selfOr('edit_users'), update);
